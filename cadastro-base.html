@@ -1351,11 +1351,12 @@
       const item = (componentes || []).find(c => (c.types || []).some(t => tipos.includes(t)));
       return item ? (item.longText || item.shortText || item.long_name || item.short_name || "") : "";
     }
-    async function selecionarEnderecoGoogle(evento) {
+    async function selecionarEnderecoGoogle(evento, automatico=false) {
       const predicao = evento.placePrediction || (evento.detail && evento.detail.placePrediction);
       const lugar = predicao && predicao.toPlace ? predicao.toPlace() : evento.place;
       if (!lugar) return;
       if (lugar.fetchFields) await lugar.fetchFields({fields:["addressComponents","formattedAddress","location","displayName"]});
+      if(automatico && coordenadasManuaisDigitadas())return false;
       const componentes = lugar.addressComponents || lugar.address_components || [];
       const logradouro = componenteEndereco(componentes,["route"]) || lugar.displayName || lugar.name || "";
       const bairro = componenteEndereco(componentes,["sublocality_level_1","sublocality","neighborhood","administrative_area_level_4"]);
@@ -1378,6 +1379,7 @@
       document.getElementById("municipio").value = normalizarCatalogo(municipio || "BOA VISTA");
       document.getElementById("statusEndereco").textContent = "Endereço confirmado no Google Maps" + (estado ? " — " + estado : "") + ".";
       if (document.getElementById("numeroEndereco").value.trim()&&!coordenadasManuaisValidas()) await atualizarCoordenadasPeloNumero();
+      return true;
     }
     async function atualizarCoordenadasPeloNumero() {
       if(coordenadasManuaisDigitadas())return false; // Não substituir GPS manual por geocodificação.
@@ -1430,11 +1432,12 @@
           });
           return resposta.suggestions || [];
         }
-        async function escolherSugestaoGoogle(sugestao) {
+        async function escolherSugestaoGoogle(sugestao, automatico=false) {
           const predicao = sugestao.placePrediction;
           if (!predicao) return;
-          await selecionarEnderecoGoogle({placePrediction:predicao});
+          const selecionado=await selecionarEnderecoGoogle({placePrediction:predicao},automatico);
           caixaSugestoes.hidden = true;
+          return selecionado;
         }
         buscarSugestoesGoogleAtivo = buscarSugestoesGoogle;
         escolherSugestaoGoogleAtiva = escolherSugestaoGoogle;
@@ -2278,7 +2281,9 @@
         const bairroCompativel = !bairro || alvo.includes(textoComparavel(bairro)) || cobertura === 1;
         const score = (emBoaVista ? 0.35 : 0) + cobertura * 0.5 + (bairroCompativel ? 0.15 : 0);
         if (!primeira || score < 0.85) throw new Error("ENDERECO_AMBIGUO");
-        await escolherSugestaoGoogleAtiva(primeira);
+        if(coordenadasManuaisDigitadas())return {preparado:true,confirmado:coordenadasManuaisValidas(),score:1,origem:"coordenadas"};
+        const selecionado=await escolherSugestaoGoogleAtiva(primeira,true);
+        if(selecionado===false||coordenadasManuaisDigitadas())return {preparado:true,confirmado:coordenadasManuaisValidas(),score:1,origem:"coordenadas"};
         document.getElementById("enderecoAproximado").value = textoSugestao || pesquisa;
         document.getElementById("numeroEndereco").value = dados.numeroPdf || "";
         if (dados.numeroPdf) await atualizarCoordenadasPeloNumero();
