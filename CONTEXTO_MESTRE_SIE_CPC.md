@@ -2,9 +2,18 @@
 
 **Levantamento em:** 07/12/2026. **Escopo:** Sistema Integrado de Estatísticas Operacionais do Comando de Policiamento da Capital (SIE-CPC). **Repositório:** [Estatisticas2bpm/sistema-estatisticas](https://github.com/Estatisticas2bpm/sistema-estatisticas).
 
-> **Estado de publicação deste documento:** versão de continuidade preparada em branch exclusivamente documental. A entrada na `main` está **pendente**, porque commits na `main` acionam automaticamente GitHub Pages (inclusive etapa de deploy), proibida na autorização de 07/12/2026. Não confundir este arquivo de preparação com documento já integrado à branch principal. Não autorizar merge/deploy com base neste arquivo.
+> **Fonte oficial e permanente de continuidade, decisão institucional de 07/12/2026:** o documento reside **exclusivamente** na branch `docs/contexto-mestre-sie-cpc-20261207`. **Não precisa e não deve ser integrado à `main`** nesta política. O ChatGPT está permanentemente autorizado a atualizar *somente este arquivo Markdown* nessa branch quando houver mudanças relevantes durante interações com o projeto, verificando gravação e informando o commit. Isso não constitui monitoramento nem trabalho em segundo plano.
 >
 > **Regra de segurança:** não registrar credenciais, tokens, dados pessoais, números ou relatos de BO, dados individuais de policiais/vítimas/suspeitos, coordenadas operacionais ou resultados policiais sensíveis. Inventário de arquitetura e nomes de tabelas não é autorização para consultar linhas operacionais.
+
+## Decisão permanente de governança documental — 07/12/2026
+
+1. **Local oficial:** `docs/contexto-mestre-sie-cpc-20261207` é a branch **permanente e exclusivamente documental** para o arquivo `CONTEXTO_MESTRE_SIE_CPC.md`. A `main` é independente e não é destino de merge deste documento.
+2. **Autorização contínua e restrita:** o ChatGPT pode atualizar **apenas este arquivo** na branch documental, durante interações futuras em que uma mudança relevante seja comprovada, sem pedir nova autorização para essa edição documental. Antes de cada atualização, deve reler a versão atual, verificar efeitos automáticos, preservar dados sensíveis, atualizar evidências e, após a escrita, fazer leitura de confirmação e informar o SHA do commit. Não executar atualizações em segundo plano; não presumir conexão disponível.
+3. **Gatilhos verificados:** `.github/workflows/ci.yml`, único workflow encontrado em `.github/workflows/` da `main`, usa `push: branches: [main]` e `pull_request: branches: [main]`, além de `workflow_dispatch`. A branch documental não se enquadra nos filtros de `push` e não possui PR para `main`. A consulta de Actions não encontrou execuções na branch documental. O último histórico observado de GitHub Pages mostra build e deploy sobre commit da `main` ([execução](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/46016126542)). **Conclusão limitada à configuração e às execuções verificadas:** o commit exclusivamente na branch documental não acionou esses workflows nem publicação observável; não é garantia contra futuros gatilhos alterados, configurações de Pages não expostas ao conector ou webhooks externos.
+4. **Controles de acesso — avaliação com ressalva:** repositório **público**, conexão GitHub oficial com permissão **admin**, nenhum *ruleset* retornado e `main` sem proteção. A consulta da proteção específica da branch documental não pôde ser completada no conector. **Não é possível confirmar controles de integridade suficientemente restritos para uma fonte permanente.** Qualquer colaborador com escrita pode potencialmente editar, reescrever ou excluir a branch, conforme políticas externas. Recomenda-se revisão administrativa dos colaboradores e regras de proteção/ruleset da branch contra force-push, exclusão e escrita não revisada, sob autorização própria. **Nenhuma configuração de acesso foi alterada.**
+5. **Restrições preservadas:** não alterar código funcional, workflows, migrações, infraestrutura, segredos, autorizações de usuários, projeto operacional, deploy, contas pagas ou a `main` com base nesta autorização documental. Não acessar nem alterar recursos da MACUXI na Mata.
+6. **Evidência da decisão:** pedido explícito do responsável pelo projeto na conversa de 07/12/2026; avaliação de workflow, execução de Pages, permissões e rulesets via consultas de leitura na mesma data.
 
 ## Como interpretar este documento e suas evidências
 
@@ -190,11 +199,11 @@ Datas históricas anteriores são marcos da documentação e migrações e não 
 
 ## 12. Autorizações e restrições operacionais
 
-**Autorização atual (07/12/2026):** consulta de leitura de históricos, GitHub e Supabase; criação/versionamento do **documento de continuidade** após avaliar efeitos automáticos. **Não autorizado nesta etapa:** alterar funções/HTML/SQL operacionais, migrar banco, criar ou modificar dados policiais, fazer merge/rebase funcional, ativar IA, comprar créditos, publicar/deployar site ou funções, modificar segurança/segredos, mexer em ambiente não SIE-CPC.
+**Autorização atual (07/12/2026):** consulta de leitura de históricos, GitHub e Supabase; **edição permanente exclusivamente documental do Contexto Mestre na branch indicada na seção de governança**, com verificação do commit. **Não autorizado nesta etapa:** alterar funções/HTML/SQL operacionais, migrar banco, criar ou modificar dados policiais, fazer merge/rebase funcional, ativar IA, comprar créditos, publicar/deployar site ou funções, modificar segurança/segredos, mexer em ambiente não SIE-CPC.
 
 - **Não acessar nem alterar recursos da MACUXI na Mata**, inclusive conta conectada sob esse nome. Usar exclusivamente o repositório `Estatisticas2bpm` e conexão Supabase `SIE-CPC`.
 - Não versionar dados pessoais, credenciais, segredos, logs sensíveis, sessões, BOs, narrativas ou relatórios protegidos; anonimizar qualquer evidência de teste.
-- A transição deste arquivo para `main` exige resolver o efeito de **deploy automático do GitHub Pages**: nova autorização específica ou procedimento institucional aprovado que evite deploy. Não contornar o bloqueio por `[skip ci]`, pois isso não comprova ausência de Pages.
+- O Contexto Mestre **não deve ser transferido à `main`**: a branch documental é sua residência oficial. Qualquer proposta futura de mudança dessa decisão exige autorização nova e verificação de impactos de CI/Pages.
 - Mudanças futuras sujeitas às autorizações disponíveis **naquele momento**; este documento é memória técnica, não consentimento permanente para operações sensíveis.
 - Revisar custo/hospedagem/segredos e políticas de terceiros antes de ativar qualquer serviço pago ou sincronização.
 
@@ -245,7 +254,8 @@ Recomendação de evidência futura: registrar SHA, ambiente, data, cenário, pa
 | P1 | Sincronizar PR #152 com a `main` | **PENDENTE**, sem permissão de merge aqui | Revisão de conflitos, CI e aprovação institucional |
 | P2 | Configurar API paga e liberar 2 identidades da IA | **NÃO AUTORIZADO/NÃO PUBLICADO** | Homologação prévia e aprovação específica |
 | P2 | Reavaliar Modo TV CPC | **SUSPENSO** | Três meses de dados adequados, decisão formal |
-| P0 | Publicar CONTEXTO_MESTRE_SIE_CPC.md na `main` | **PREPARADO EM BRANCH, PENDENTE** | Autorização para efeito do deploy automático, ou solução aprovada que o impeça |
+| P0 | Manter Contexto Mestre como referência oficial na branch documental permanente | **AUTORIZADO / DOCUMENTO VERSIONADO** | Toda atualização relevante deste arquivo deverá ter leitura de confirmação e SHA informado |
+| P1 | Revisar controles de proteção da branch documental | **RECOMENDADO; CONFIGURAÇÃO NÃO AUTORIZADA NESTA ETAPA** | Revisão de colaboradores e regras contra exclusão, force-push e edições não revisadas |
 
 O plano da **IA** tem nove etapas próprias; o último checkpoint de conversa reportou cinco fechadas e sexta em execução. Não confundir esse número com a conclusão de todo o sistema: a `main` avançou depois do checkpoint, e o antigo item de sincronização deve ser reavaliado.
 
@@ -256,10 +266,10 @@ O plano da **IA** tem nove etapas próprias; o último checkpoint de conversa re
 2. O GitHub Pages concluiu o último deploy observado, **mas o CI da `main` terminou com duas falhas**. Portanto não declarar o release totalmente validado.
 3. A IA está **somente em branch Draft e projeto de homologação**, sem implantação de código/função financeira no Supabase operacional. A etapa 6 continua **parcialmente homologada**, sem login real da Edge.
 4. A versão IA está atrás da `main` e sem merge liberado. Nenhuma funcionalidade, migração, ajuste financeiro ou deploy foi realizado na revisão de continuidade.
-5. **Este documento não pôde ser gravado diretamente na `main` sob a autorização atual**, porque o commit acionaria um deploy automático do GitHub Pages. Versão documental fica numa branch isolada para revisão.
+5. **Decisão permanente de 07/12/2026:** este arquivo é a fonte oficial exclusivamente na branch documental, **sem pendência de integração à `main`**; os controles de integridade da branch exigem revisão administrativa, pois não foi possível atestar proteção robusta.
 
 **Próximos passos recomendados, condicionados às autorizações cabíveis:**
-- **Documentação:** revisar este contexto e definir como torná-lo oficial na `main` sem violar a proibição de deploy; se o efeito automático do Pages for aceito futuramente, autorizar especificamente o commit.
+- **Documentação:** manter e atualizar o contexto oficial exclusivamente na branch documental, com leitura de confirmação e commit informado; a recomendação de proteger a branch deve ser avaliada separadamente, sem alterar infraestrutura nesta etapa.
 - **Qualidade:** corrigir os dois contratos que falharam na `main`, testar e documentar o novo SHA; essa é uma **tarefa futura**, não autorizada neste levantamento.
 - **SIE-CPC:** executar homologação institucional por unidade, perfil e fonte documental, conforme roteiro existente.
 - **IA:** completar Auth/Edge hospedados com contas fictícias e cobrança desativada; rever segredos e avisos de segurança; depois re-sincronizar PR #152 mediante nova autorização.
@@ -267,14 +277,14 @@ O plano da **IA** tem nove etapas próprias; o último checkpoint de conversa re
 
 ## 17. Protocolo permanente de atualização do contexto
 
-1. **Antes de trabalhar** em qualquer nova solicitação do SIE-CPC: ler a versão mais recente do arquivo na branch principal (depois de publicado), conferir últimos commits, CI e ambiente envolvido; se o arquivo ainda estiver em branch documental, declará-lo como **provisório**.
+1. **Antes de trabalhar** em qualquer nova solicitação do SIE-CPC: ler a versão mais recente do arquivo na **branch documental oficial**, conferir últimos commits da `main`, CI e ambiente envolvido. Não solicitar merge documental na `main`.
 2. **Ao realizar alteração relevante** durante uma conversa autorizada: atualizar objetivos/regras afetadas, arquivos, migrations, ambientes, evidências, riscos, situação de testes/homologação/publicação, decisões e próximo passo.
 3. **Não registrar conclusão sem prova**: vincular teste, execução, SHA, migração, página e aceite. Se ainda não testado, anotar PENDENTE. Distinguir código em branch, código na `main`, banco de produção e homologação institucional.
 4. **Não registrar segredos ou informações operacionais sensíveis**. Referenciar apenas metadados e artefatos sanitizados, sem transcrever dados individuais.
 5. **Preservar histórico e revisões**: registrar data, resumo, evidência e mudança de status. Evitar reescrever decisões antigas sem explicitar que foram superadas.
-6. **Autorizações não são permanentes**: qualquer atualização no GitHub deve respeitar permissões atuais e os efeitos automáticos do commit. Não realizar tarefas em segundo plano; atualizar **quando houver nova interação e conexão disponível**.
+6. **Autorização documental permanente expressa:** é permitido atualizar somente o Contexto Mestre nesta branch, durante uma interação relevante e com conexão disponível, até revogação explícita. Isso não autoriza mudanças em código, workflow, infraestrutura, acesso, segredos, migrações ou deploy; não realizar trabalho em segundo plano.
 7. **Isolamento de contas:** usar exclusivamente a conexão GitHub da organização `Estatisticas2bpm` e a conexão Supabase identificada como `SIE-CPC`. **Nunca acessar ou modificar recursos da MACUXI na Mata**.
-8. **Antes de commit na `main`**: verificar se um simples `push` dispara CI e GitHub Pages; preservar restrições de não deploy. Um commit apenas de documentação também exige atenção.
+8. **Antes de cada commit documental:** verificar a branch e o arquivo alvo, reler regras dos workflows e eventuais gatilhos de deploy, realizar escrita exclusivamente nesse Markdown, conferir o arquivo depois e comparar os commits para garantir que nenhum outro arquivo mudou. Se a automação mudar, suspender a escrita e informar o risco. Não tocar na `main`.
 9. Na falta de evidência, registrar a lacuna e propor a consulta de leitura seguinte; nunca preencher inventário com suposições.
 
-**Resumo desta versão:** documentação consolidada por leitura e histórico de conversas; nenhum dado pessoal, segredo ou registro policial individual incluído; nenhuma operação no banco de produção; nenhum merge nem deploy. A oficialização na `main` permanece bloqueada pelo efeito automático de GitHub Pages.
+**Resumo e decisão confirmada em 07/12/2026:** o Contexto Mestre é oficial e permanente **na branch documental**, sem integração à `main`. A conexão oficial tem acesso administrativo, porém a proteção específica contra alterações indevidas não foi atestada. A atualização aqui é exclusivamente documental, sem dados pessoais, segredos, operações no banco de produção, merge nem deploy.
