@@ -1351,11 +1351,12 @@
       const item = (componentes || []).find(c => (c.types || []).some(t => tipos.includes(t)));
       return item ? (item.longText || item.shortText || item.long_name || item.short_name || "") : "";
     }
-    async function selecionarEnderecoGoogle(evento) {
+    async function selecionarEnderecoGoogle(evento, automatico=false) {
       const predicao = evento.placePrediction || (evento.detail && evento.detail.placePrediction);
       const lugar = predicao && predicao.toPlace ? predicao.toPlace() : evento.place;
       if (!lugar) return;
       if (lugar.fetchFields) await lugar.fetchFields({fields:["addressComponents","formattedAddress","location","displayName"]});
+      if(automatico && coordenadasManuaisDigitadas())return false;
       const componentes = lugar.addressComponents || lugar.address_components || [];
       const logradouro = componenteEndereco(componentes,["route"]) || lugar.displayName || lugar.name || "";
       const bairro = componenteEndereco(componentes,["sublocality_level_1","sublocality","neighborhood","administrative_area_level_4"]);
@@ -1371,15 +1372,18 @@
       document.getElementById("enderecoFormatado").value = lugar.formattedAddress || lugar.formatted_address || logradouro;
       document.getElementById("latitude").value = lat ?? "";
       document.getElementById("longitude").value = lng ?? "";
+      coordenadasManuaisAtivas=false;
       latitudeManual.value="";longitudeManual.value="";
       sincronizarCoordenadasManuais();
       if (bairro) document.getElementById("bairro").value = bairroPadronizado(bairro);
       document.getElementById("municipio").value = normalizarCatalogo(municipio || "BOA VISTA");
       document.getElementById("statusEndereco").textContent = "Endereço confirmado no Google Maps" + (estado ? " — " + estado : "") + ".";
       if (document.getElementById("numeroEndereco").value.trim()&&!coordenadasManuaisValidas()) await atualizarCoordenadasPeloNumero();
+      return true;
     }
     async function atualizarCoordenadasPeloNumero() {
       if(coordenadasManuaisDigitadas())return false; // Não substituir GPS manual por geocodificação.
+      if(!blocoCoordenadasManuais.hidden && localizacaoOriginalInalterada())return false;
       const numero = document.getElementById("numeroEndereco").value.trim();
       const logradouro = document.getElementById("endereco").value.trim();
       if (!numero || /^(S\/?N|SEM N[ÚU]MERO)$/i.test(numero) || !logradouro || !geocodificadorGoogle) return false;
@@ -1392,6 +1396,7 @@
           geocodificadorGoogle.geocode({address:consulta, componentRestrictions:{country:"BR"}}),
           new Promise((_, rejeitar) => setTimeout(() => rejeitar(new Error("TIMEOUT_GEOCODIFICACAO")), 8000))
         ]);
+        if(coordenadasManuaisDigitadas())return false;
         const resultado = resposta.results && resposta.results[0];
         if (!resultado || !resultado.geometry || !resultado.geometry.location) {
           document.getElementById("statusEndereco").textContent = "Rua confirmada, mas o Google não encontrou a posição exata desse número.";
@@ -1400,6 +1405,10 @@
         document.getElementById("latitude").value = resultado.geometry.location.lat();
         document.getElementById("longitude").value = resultado.geometry.location.lng();
         document.getElementById("enderecoFormatado").value = resultado.formatted_address || consulta;
+        if(!blocoCoordenadasManuais.hidden && (latitudeManual.value||longitudeManual.value)){
+          latitudeManual.value=document.getElementById("latitude").value;
+          longitudeManual.value=document.getElementById("longitude").value;
+        }
         document.getElementById("statusEndereco").textContent = "Endereço e número confirmados no Google Maps. O ponto exato será usado no mapa criminal.";
         return true;
       } catch (erro) {
@@ -1423,11 +1432,12 @@
           });
           return resposta.suggestions || [];
         }
-        async function escolherSugestaoGoogle(sugestao) {
+        async function escolherSugestaoGoogle(sugestao, automatico=false) {
           const predicao = sugestao.placePrediction;
           if (!predicao) return;
-          await selecionarEnderecoGoogle({placePrediction:predicao});
+          const selecionado=await selecionarEnderecoGoogle({placePrediction:predicao},automatico);
           caixaSugestoes.hidden = true;
+          return selecionado;
         }
         buscarSugestoesGoogleAtivo = buscarSugestoesGoogle;
         escolherSugestaoGoogleAtiva = escolherSugestaoGoogle;
@@ -1624,11 +1634,12 @@
       blocoCoordenadasManuais.hidden=true;
       blocoCoordenadasManuais.style.display="none";
     }
+    let coordenadasManuaisAtivas=false;
     function coordenadasManuaisDigitadas(){
-      return !blocoCoordenadasManuais.hidden&&Boolean(latitudeManual.value.trim()||longitudeManual.value.trim());
+      return !blocoCoordenadasManuais.hidden&&coordenadasManuaisAtivas;
     }
     function numeroCoordenadaManual(texto,min,max){
-      const valor=String(texto||"").trim().replace(",",".");
+      const valor=String(texto??"").trim().replace(",",".");
       if(!/^-?\d{1,3}(?:\.\d+)?$/.test(valor))return null;
       const numero=Number(valor);
       return Number.isFinite(numero)&&numero>=min&&numero<=max?numero:null;
@@ -1652,13 +1663,41 @@
       const lon=numeroCoordenadaManual(longitudeManual.value,-180,180);
       document.getElementById("latitude").value=String(lat);
       document.getElementById("longitude").value=String(lon);
-      if(!document.getElementById("endereco").value.trim())
-        document.getElementById("enderecoFormatado").value="COORDENADAS GPS: "+lat.toFixed(6)+", "+lon.toFixed(6);
+      document.getElementById("endereco").value="";
+      document.getElementById("enderecoGoogle").value="";
+      document.getElementById("enderecoFormatado").value="COORDENADAS GPS: "+lat.toFixed(6)+", "+lon.toFixed(6);
+      document.getElementById("statusEndereco").textContent="Localização definida pelas coordenadas GPS.";
       status.textContent="Coordenadas válidas. O mapa criminal usará este ponto geográfico.";
       status.style.color="#13795b";
       return true;
     }
-    [latitudeManual,longitudeManual].forEach(el=>el.addEventListener("input",sincronizarCoordenadasManuais));
+    function localizacaoOriginalInalterada(){
+      const x=registroOriginalEdicao;
+      return Boolean(idEdicao && x && numeroCoordenadaManual(x.latitude,-90,90)!==null &&
+        numeroCoordenadaManual(x.longitude,-180,180)!==null &&
+        String(document.getElementById("endereco").value||"").trim()===String(x.endereco||"").trim() &&
+        String(document.getElementById("numeroEndereco").value||"").trim()===String(x.numero_endereco||"").trim() &&
+        String(document.getElementById("latitude").value)===String(x.latitude) &&
+        String(document.getElementById("longitude").value)===String(x.longitude));
+    }
+    function restaurarCoordenadasEdicao(x){
+      if(blocoCoordenadasManuais.hidden)return false;
+      const lat=numeroCoordenadaManual(x.latitude,-90,90);
+      const lon=numeroCoordenadaManual(x.longitude,-180,180);
+      if(lat===null||lon===null)return false;
+      latitudeManual.value=String(x.latitude);
+      longitudeManual.value=String(x.longitude);
+      // Registros antigos podem ter endereço e GPS sem indicação da origem.
+      coordenadasManuaisAtivas=!String(x.endereco||"").trim()||String(x.endereco_formatado||"").startsWith("COORDENADAS GPS:");
+      const status=document.getElementById("statusCoordenadasManuais");
+      status.textContent="Coordenadas salvas no registro. Confira antes de alterar.";
+      status.style.color="#13795b";
+      return true;
+    }
+    [latitudeManual,longitudeManual].forEach(el=>el.addEventListener("input",()=>{
+      coordenadasManuaisAtivas=true;
+      sincronizarCoordenadasManuais();
+    }));
 
     const statusAtendimento = document.getElementById("statusAtendimento");
     const campoMotivo = document.getElementById("campoMotivo");
@@ -2197,6 +2236,11 @@
       const logradouro = String(dados.logradouroPdf || "").replace(/\s+N[º°:]?\s*\d+.*$/i,"").trim();
       const bairro = String(dados.bairroPdf || "").replace(/\s+CEP\s*:?.*$/i,"").trim();
       const pesquisa = [logradouro,bairro,dados.municipio||"Boa Vista","RR"].filter(Boolean).join(", ");
+      if(coordenadasManuaisValidas()){
+        document.getElementById("enderecoAproximado").value=pesquisa;
+        document.getElementById("statusEndereco").textContent="Coordenadas GPS preservadas. O endereço do PDF permanece apenas na pesquisa.";
+        return {preparado:true,confirmado:true,score:1,origem:"coordenadas"};
+      }
       const coordenadaCipa = document.getElementById("cipaLocalCoordenadas");
       const latitudeCipa = document.getElementById("latitude").value;
       const longitudeCipa = document.getElementById("longitude").value;
@@ -2237,7 +2281,9 @@
         const bairroCompativel = !bairro || alvo.includes(textoComparavel(bairro)) || cobertura === 1;
         const score = (emBoaVista ? 0.35 : 0) + cobertura * 0.5 + (bairroCompativel ? 0.15 : 0);
         if (!primeira || score < 0.85) throw new Error("ENDERECO_AMBIGUO");
-        await escolherSugestaoGoogleAtiva(primeira);
+        if(coordenadasManuaisDigitadas())return {preparado:true,confirmado:coordenadasManuaisValidas(),score:1,origem:"coordenadas"};
+        const selecionado=await escolherSugestaoGoogleAtiva(primeira,true);
+        if(selecionado===false||coordenadasManuaisDigitadas())return {preparado:true,confirmado:coordenadasManuaisValidas(),score:1,origem:"coordenadas"};
         document.getElementById("enderecoAproximado").value = textoSugestao || pesquisa;
         document.getElementById("numeroEndereco").value = dados.numeroPdf || "";
         if (dados.numeroPdf) await atualizarCoordenadasPeloNumero();
@@ -2490,6 +2536,7 @@
       statusImportacaoPdf.className = "status-importacao";
       statusImportacaoPdf.textContent = "Lendo o PDF localmente. Nenhum arquivo está sendo enviado...";
       if(!idEdicao&&!document.getElementById("cipaLocalCoordenadas")){
+        coordenadasManuaisAtivas=false;
         latitudeManual.value="";
         longitudeManual.value="";
         sincronizarCoordenadasManuais();
@@ -2931,12 +2978,7 @@
       definirCampo("origemOcorrenciaBope",x.origem_ocorrencia);
       definirCampo("origemOcorrenciaBopeDetalhe",x.origem_ocorrencia_detalhe);
       if(origemOcorrenciaBope)origemOcorrenciaBope.dispatchEvent(new Event("change"));
-      if(!document.getElementById("cipaLocalCoordenadas") && x.latitude!=null && x.longitude!=null
-         && (!x.endereco||String(x.endereco_formatado||"").startsWith("COORDENADAS GPS:"))){
-        latitudeManual.value=String(x.latitude);
-        longitudeManual.value=String(x.longitude);
-        sincronizarCoordenadasManuais();
-      }
+      restaurarCoordenadasEdicao(x);
       document.getElementById("autoResistenciaMorte").value=x.auto_resistencia_resultou_morte||"";
       document.getElementById("tipoVitima").value=x.vitima_tipo==="ESTADO_RORAIMA"?"ESTADO_RORAIMA":"PESSOA_FISICA";
       atualizarTipoVitimaPrincipal();
@@ -2961,7 +3003,7 @@
       pessoasSalvas.envolvidos.forEach(p => adicionarPessoa("envolvido",p));
       if (!pessoasSalvas.envolvidos.length) adicionarPessoa("envolvido");
       const enderecoGoogleEdicao = document.getElementById("enderecoGoogle");
-      if (enderecoGoogleEdicao) enderecoGoogleEdicao.value = x.endereco_formatado || x.endereco || "";
+      if (enderecoGoogleEdicao) enderecoGoogleEdicao.value = coordenadasManuaisDigitadas() ? "" : (x.endereco_formatado || x.endereco || "");
       data.dispatchEvent(new Event("change"));
       horaInicial.dispatchEvent(new Event("change"));
       statusAtendimento.dispatchEvent(new Event("change"));
