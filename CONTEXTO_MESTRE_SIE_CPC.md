@@ -1,0 +1,280 @@
+# CONTEXTO MESTRE — SIE-CPC / PMRR
+
+**Levantamento em:** 07/12/2026. **Escopo:** Sistema Integrado de Estatísticas Operacionais do Comando de Policiamento da Capital (SIE-CPC). **Repositório:** [Estatisticas2bpm/sistema-estatisticas](https://github.com/Estatisticas2bpm/sistema-estatisticas).
+
+> **Estado de publicação deste documento:** versão de continuidade preparada em branch exclusivamente documental. A entrada na `main` está **pendente**, porque commits na `main` acionam automaticamente GitHub Pages (inclusive etapa de deploy), proibida na autorização de 07/12/2026. Não confundir este arquivo de preparação com documento já integrado à branch principal. Não autorizar merge/deploy com base neste arquivo.
+>
+> **Regra de segurança:** não registrar credenciais, tokens, dados pessoais, números ou relatos de BO, dados individuais de policiais/vítimas/suspeitos, coordenadas operacionais ou resultados policiais sensíveis. Inventário de arquitetura e nomes de tabelas não é autorização para consultar linhas operacionais.
+
+## Como interpretar este documento e suas evidências
+
+- **IMPLEMENTADO NO CÓDIGO:** arquivo/rotina constatado no GitHub; não prova acesso funcional por usuário.
+- **APLICADO NO BANCO DE PRODUÇÃO:** tabela, coluna, função ou migração constatada por consulta de metadados; não prova qualidade dos registros nem telas.
+- **TESTADO AUTOMATICAMENTE:** teste com evidência de execução e resultado; a mera existência de teste não basta. Testes sintéticos não equivalem a usuários reais.
+- **HOMOLOGADO:** aprovado com cenários, perfis, dados de referência e responsável institucional, documentados; **não presumir homologação**.
+- **PUBLICADO:** versão estática efetivamente publicada no GitHub Pages ou função/migração efetivamente instalada no projeto de produção; publicação não significa homologação.
+- **EM DESENVOLVIMENTO / DESATIVADO / PENDENTE:** distinguir código em branch, bloqueio deliberado e funcionalidade não implementada.
+- Estado é um **retrato datado**; confirmar commit, migrations, status do ambiente e CI na próxima retomada antes de executar ações.
+
+### Fontes primárias da revisão
+
+1. Conversas anteriores deste projeto, usadas **somente para decisões e requisitos declarados pelo usuário**. Onde uma decisão não foi comprovada em código/testes, marcar como diretriz e não como entrega.
+2. GitHub `main`, commit verificado `4473dfa44fe2c928bcd9fba2678c0c95dacbf74a`: [código](https://github.com/Estatisticas2bpm/sistema-estatisticas/tree/main), [commit](https://github.com/Estatisticas2bpm/sistema-estatisticas/commit/4473dfa44fe2c928bcd9fba2678c0c95dacbf74a); [plano de refinamento](PLANO_REFINAMENTO_SIE_CPC.md); [roteiro institucional](HOMOLOGACAO_SIE_CPC_2026.md).
+3. Supabase **SIE-CPC** (projeto operacional, região São Paulo): metadados de tabelas, colunas, funções Edge e histórico de migrações consultados somente em leitura em 07/12/2026. **Nenhuma linha com dados policiais pessoais foi extraída.**
+4. Supabase **sie-cpc-ia-homologacao** (projeto separado): estado, objetos e migrações consultados somente em leitura.
+5. IA experimental: [PR #152](https://github.com/Estatisticas2bpm/sistema-estatisticas/pull/152) e [resultado de homologação parcial](https://github.com/Estatisticas2bpm/sistema-estatisticas/blob/feature/ia-cpc-admin-comandante-20261111/docs/IA_CPC_HOMOLOGACAO_HOSPEDADA_RESULTADOS_2026-11-27.md).
+6. Automação: [workflow da `main`](.github/workflows/ci.yml), [última CI da `main` observada — falhou](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/46016127564), [GitHub Pages — build e deploy concluídos](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/46016126542), ambos sobre o commit `4473dfa...`.
+
+## 1. Objetivos e finalidade do sistema
+
+- Centralizar o registro, consulta, análise, auditoria, indicadores, relatórios e acompanhamento estatístico do policiamento sob o CPC/PMRR, com painéis individuais e consolidação executiva.
+- Reduzir redigitação de informações mediante importação/leitura assistida de BO, PPE e outros documentos; **o operador valida, ajusta e confirma antes de salvar**.
+- Respeitar peculiaridades de 1º BPM, 2º BPM, BOPE e subunidades, Cavalaria, CIPA, CIPG, CIPTUR, GIRO e CPC; não confundir ocorrências criminais, abordagens, autos, serviços, fiscalizações ou atividades informativas.
+- Criar trilhas estatísticas verificáveis, cruzamento de período/unidade/fonte, mapas, comparações e exportação, preservando registro de origem e segurança.
+- Suportar decisão de gestão **com dados qualificados**. Os gráficos não comprovam causalidade; não devem recomendar automaticamente medidas contra pessoas ou territórios com dados inconsistentes.
+- **Não** substituir boletim, investigação, laudo, decisão administrativa, autorização institucional ou fiscalização humana.
+
+## 2. Arquitetura e tecnologias utilizadas
+
+| Camada | Evidência e tecnologia | Estado |
+| --- | --- | --- |
+| Frontend | Aplicação multipágina com HTML, CSS e JavaScript no repositório; arquivos como `index.html`, `cadastro-base.html`, `consulta.html`, `dashboard-cpc.html`, `dashboard.html`, `mapa-criminal.html`, `relatorio.html` | Código na `main`; site estático no Pages |
+| Hospedagem web | GitHub Pages: https://estatisticas2bpm.github.io/sistema-estatisticas/ | Deploy registrado; experiência autenticada por perfil não revalidada nesta auditoria |
+| Cliente/backend | `@supabase/supabase-js@2` no navegador; PostgreSQL, PostgREST, RPCs, Auth, RLS e Supabase Edge Functions | Integração presente; ambiente operacional ativo |
+| Gráficos | Chart.js v4 no dashboard CPC e outros componentes JS de indicadores | Código presente; reconciliação final pendente |
+| Cartografia | Leaflet e agrupamento de marcadores, mapas por natureza/unidade e mapa de calor; módulos `mapa-cpc-profissional.js` e `mapa-unidade-profissional.js` | Código presente; inspeção visual real pendente |
+| Documentos | Extratores/normalizadores JS para PDF, BO e PPE; `pdf-importer-core.js`, `pdf-historico.js`, módulos específicos CIPA e relatórios de unidades | Código e testes; exatidão documental caso a caso não homologada integralmente |
+| Segurança de navegação | `auth-config.js`, `auth-guard.js`, `login.html`, `mfa.html`, `sessoes.html`; autorização efetiva deve ocorrer também no servidor/RLS | Código na `main`; testes de perfis reais ainda necessários |
+| Banco versionado | SQL em `supabase/migrations/`, SQL legado/apoio em `migrations/`; migrações efetivas conferidas no Supabase | Banco evoluído; nem todo SQL no GitHub corresponde automaticamente a migração aplicada |
+| Testes | GitHub Actions Node 22, contratos JS/CJS e verificação de scripts HTML/JS; testes SQL/integração IA na branch de desenvolvimento | CI `main` atualmente com falhas; IA sintética testada em branch |
+
+Não foi evidenciado um backend monolítico Node permanentemente hospedado: o frontend é estático, com lógica segura concentrada em políticas, RPCs e Edge Functions do Supabase. Não expor chaves de serviço no navegador.
+
+## 3. Infraestrutura e integrações
+
+**GitHub oficial:** `Estatisticas2bpm/sistema-estatisticas`; branch padrão `main`, sem proteção de branch identificada na consulta disponível; não há rulesets retornados. O último HEAD verificado foi `4473dfa...` (27/11/2026). Revalidar antes de qualquer escrita.
+
+**Produção Supabase:** projeto denominado `sistema-estatisticas-2bpm`, na região `sa-east-1`, status `ACTIVE_HEALTHY` na verificação; serviços instalados: `admin-users` (autenticação/administração), `perfil-operacional` e `google-sheets-sync`. A presença histórica desta última Edge Function **não significa integração Google Sheets ativa**.
+
+**Homologação de IA:** projeto isolado `sie-cpc-ia-homologacao` na mesma região, `ACTIVE_HEALTHY`; Edge `ia-cpc` ativa **apenas nesse projeto**, com verificação JWT habilitada. Não importar base policial para homologação.
+
+**Google Sheets:** decisão institucional de **encerramento total em 18/10/2026**, incluindo 1º e 2º BPM; PostgreSQL tornou-se fonte única. Há documentação e vestígios históricos (outbox/arquivos de auditoria/Edge legada), mas o fluxo não deve ser reativado sem nova autorização, conforme [documentação de encerramento](docs/GOOGLE_SHEETS_MULTIUNIDADE.md). O README de `google-apps-script/` contém instruções históricas **superadas** por essa decisão.
+
+**Integrações de IA:** proposta de OpenAI na branch experimental, mas sem `OPENAI_API_KEY` homologada em produção, sem liberação de API paga e sem Edge `ia-cpc` no projeto operacional. Nem compras nem recargas automáticas autorizadas.
+
+**Possíveis efeitos automáticos do GitHub:** `.github/workflows/ci.yml` aciona testes em todo `push` na `main` e PR direcionado à `main`; não contém deploy explícito. **Separadamente**, GitHub Pages gerou build **e deploy** no mesmo SHA e instante de um `push` na `main`. Assim, um simples arquivo Markdown nessa branch **pode disparar nova publicação do site**. Não fazer esse commit sem autorização específica para esse efeito automático. Não há garantia de ausência de outros webhooks externos não acessíveis pela leitura.
+
+## 4. Estrutura do banco de dados
+
+**Fotografia de metadados em 07/12/2026:** 66 tabelas observadas entre `public` e `private`; 164 entradas de migração no Supabase operacional. Esses totais são de estrutura, não de BOs. Não copiar dados pessoais para documentos de continuidade.
+
+**Núcleo operacional e organizacional:**
+- `public.ocorrencias`: identificação documental, data e hora do fato, natureza(s), unidade/subunidade, localização, origem, indicadores numéricos, pessoas em campos estruturados, histórico/observações, autoria, status de registro e referências de documentos. Dados pessoais **não** devem ser reproduzidos aqui.
+- `public.tcos`: TCO associado ou independente segundo contrato próprio; não equiparar automaticamente TCO a BO.
+- `public.unidades`: unidades e hierarquia (incluindo `parent_id`, `tipo` e agregação de descendentes).
+- `public.perfis_usuarios`, `usuarios_unidades_escopo`, `modulos_sistema`, `unidades_modulos`: perfis, permissões por módulo, unidade principal e escopo.
+- `public.sessoes_presenca`, `sessoes_revogadas`, `logs_sistema`: atividade e auditoria de acesso.
+- Catálogos: `tipos_ocorrencia`, `subtipos_ocorrencia`, `bairros`, `enderecos_padronizados`, `comandantes`, `escolas`, `escolas_aliases`.
+
+**Conjuntos especializados:**
+- CIPA: `cipa_ocorrencias_ambientais`, `cipa_autos_infracao`, `cipa_termos_embargo`, `cipa_fauna`, `cipa_educacao_ambiental` e tabelas auxiliares de documentos e cadastro.
+- CIPTUR: `ciptur_autos_infracao`, `ciptur_catalogo_infracoes`, `ciptur_agentes_transito`.
+- GIRO: `giro_abordagens`, `giro_acessos_abordagem`, `giro_abordagens_exclusoes`.
+- Cavalaria: `cavalaria_servicos_produtividade`, além de campos específicos do PPE/cadastro de ocorrência.
+- CIPG: `cipg_servicos_guarda`, `cipg_eventos_guarda`, `cipg_postos`, `cipg_acessos_caderno`.
+- BOPE/CPC e território: `bope_origens_ocorrencia`, `territorio_cpc_aisc`, `territorio_cpc_sisc`, `territorio_cpc_setores` e aliases territoriais.
+- Naturezas documentais/PPE: `naturezas_ppe`, `ocorrencias_naturezas_ppe`, `naturezas_ppe_divergencias`, `naturezas_ppe_auditoria`, `ppe_tipos_integracao`.
+- Históricos de integração/retificação sob schema `private`, separados do uso operacional.
+
+**Homologação IA:** 14 tabelas entre `public` e `private`, com estrutura mínima **fictícia** e carteira isolada: `private.ia_cpc_usuarios`, `ia_cpc_recargas`, `ia_cpc_consumo`, `ia_cpc_alocacoes`, `ia_cpc_excedentes`, `ia_cpc_debitos_excedentes`, `ia_cpc_conciliacoes`. Duas migrações instaladas no projeto de testes; não confundir com produção.
+
+**RLS:** verificada ativa nas tabelas operacionais públicas inspecionadas e nas tabelas da IA hospedada. Há objetos em `private` com RLS desabilitada no inventário de produção; isso **não comprova vulnerabilidade**, pois depende dos grants e schemas expostos. Exige auditoria de privilégios antes de concluir segurança integral.
+
+## 5. Funcionalidades implementadas
+
+A tabela indica **presença em código/banco**, **não homologação automática**.
+
+| Funcionalidade | Implementação verificada | Evidência/limitação |
+| --- | --- | --- |
+| Login, perfis, múltiplas unidades, escopo e sessão | Frontend na `main`, Auth/RLS/RPC e funções administrativas em produção | Validar acesso cruzado de perfis reais; não presumir que toda interface foi homologada |
+| Cadastro de BO com leitura prévia de PDF e revisão | Cadastro HTML/JS e núcleo de extração presentes | Testes de regressão existem; conferência de amostras e dados históricos pendente |
+| Consulta e auditoria | `consulta.html`, `auditoria.html`, `auditoria-exportacao.js`, logs e trilha CPC | Relatórios devem respeitar RLS e origem |
+| Dashboard completo e painel unificado CPC | `dashboard.html`, `dashboard-cpc.html`, indicadores, séries, filtros e detalhamento | Implementação na `main`; aceite estatístico completo por unidade pendente |
+| Relatórios PDF por unidade | `relatorio.html`, módulos próprios 2º BPM, CIPA, BOPE e especializados | Testes de contrato; revisão visual A4 e conciliação documental pendentes |
+| Mapas CPC e individuais | Mapas criminal, território, modos de agrupamento, ponto e calor, dados georreferenciados | Não inferir posição de registros sem coordenadas; testes visual/mobile pendentes |
+| TCOs e painel temporal | `tco.html`, `tco-rapido.html`, `analise-temporal.html` e estrutura no banco | Fonte e período devem ser conciliados |
+| BOPE e subunidades | `bope-painel.js`, `bope-subunidades.js`, campos e vínculos de origem | Identidade/indicadores condicionados à unidade; aceite por subunidade pendente |
+| CIPA ambiental e PPE | Extrator CIPA, autos, embargos, fauna, relatórios e banco especializado | Datas documentais distintas; validação de PPEs originais pendente |
+| CIPTUR | Autos, catálogo, indicações de remoção, etilômetro e relatórios | Quantidade de autos com remoção não equivale a veículos únicos removidos |
+| GIRO | Cadastro e ranking de abordagens, autorizações individuais, indicadores e mapa | Regras exclusivas e revogação exigem testes com perfis reais |
+| CIPG | Caderno/serviços/eventos de guarda, postos, relatórios e controle de acesso | Itens no código/banco; não confundir serviço sem alteração com BO |
+| Cavalaria | Produtividade de serviço, eventos, PPE, modalidades de policiamento | Serviços não são necessariamente ocorrências; dados especializados incompletos não justificam marcar como homologado |
+| PPE/catálogo documental de naturezas | Estrutura e migrações recentes, interface administrativa específica | Novo contrato precisa regressão e revisão de naturezas ambíguas |
+| Identidade visual por unidade | Capas/brasões e estrutura por unidade/specialidade no frontend | Revisar responsividade e conformidade institucional |
+
+**Publicado no site:** a `main` alimenta o GitHub Pages, cujo último deploy observado (27/11/2026) concluiu com sucesso. **Aplicado no backend:** as tabelas/migrações e três Edge Functions listadas no ambiente operacional. **Não foi comprovada nesta auditoria homologação integral das funcionalidades acima com todos os perfis e documentos reais.**
+
+## 6. Funcionalidades em desenvolvimento
+
+1. **IA CPC (PR #152; Draft, não mesclado):** `ia-cpc.html`, Edge `ia-cpc`, análise de indicadores consolidados e orçamento pré-pago manual. A implementação, carteira e testes sintéticos estão na branch `feature/ia-cpc-admin-comandante-20261111`; **não** na produção. Regras de acesso para duas identidades designadas. O ambiente hospedado da IA foi criado e passou testes SQL reversíveis, porém faltam contas reais fictícias via Auth e teste de Edge end-to-end.
+2. **Unificação/precisão estatística:** normalização de naturezas, múltiplas naturezas por BO e recortes consolidados; as últimas mudanças exigem correção de regressões e verificação com fontes reais.
+3. **Homologação executiva CPC e dashboards especializados:** conciliar cartão, painel, consulta, drill-down, CSV e PDF na mesma unidade/data/fonte.
+4. **Melhoria da extração documental:** precisão do histórico, separação de campos, limpeza integral após salvar e preservação da edição humana.
+5. **Mapa e relatório institucional:** checagem real de dispositivos, desempenho, mapas sem coordenadas inventadas e visualização de PDFs longos.
+6. **Auditoria de permissões:** sessão real, RLS, leitura/edição cruzada, ações administrativas e funções SQL privilegiadas.
+7. **Sincronização da branch IA com a `main`:** PR #152 ainda não mesclável (`mergeable=false` na leitura de 07/12/2026); não rebase/merge nesta etapa.
+
+## 7. Funcionalidades pendentes ou deliberadamente suspensas
+
+- **Modo TV do CPC: SUSPENSO por decisão institucional**, inclusive para ADMIN; manter código preservado e bloqueio até revisão após representatividade de dados, sem reativação automática. [Referência](docs/MODO_TV_CPC_SUSPENSAO_TEMPORARIA.md).
+- **Fluxos da Seção:** bloqueado no `auth-guard.js`; não declarar disponível apesar de `fluxos.html` existir.
+- **IA em produção:** não implantada; faltam homologação completa, API/controle financeiro validados, contas individualmente designadas, autorização para pagamento, revisão da privacidade e publicação específica.
+- **Armazenamento privado dos PDFs originais:** o roteiro de refinamento observa ausência de bucket privado de anexos de BO naquele marco; confirmar desenho e autorização antes de afirmar que PDFs são preservados.
+- **Homologação institucional geral:** assinaturas/aceite dos painéis, BO/PPE, mapas, PDFs, CSV, regras de unidade, tabelas especializadas e dispositivos reais; [roteiro](HOMOLOGACAO_SIE_CPC_2026.md).
+- **Correção da CI da `main`:** testes `tests/admin-multiunidade.test.js` e `test-naturezas-estatisticas.cjs` falharam no último run observado; não alterar código funcional durante este levantamento.
+- **Revisão de avisos do Supabase Security Advisor** antes de uma aprovação de segurança abrangente.
+
+## 8. Decisões técnicas anteriores
+
+- Centralizar a fonte operacional no PostgreSQL Supabase e **encerrar Google Sheets** em 18/10/2026; preservar trilha histórica protegida.
+- Separar atividade estatística especializada (CIPA, CIPTUR, Cavalaria, GIRO, CIPG) de ocorrência/BO e evitar somas indevidas.
+- Manter hierarquia de unidades, subunidades e escopo CPC; consolidação de leitura **não concede** escrita operacional.
+- Preferir RLS/RPC e verificação de sessão no servidor a confiar apenas em menus ocultos no frontend.
+- Exibir erro ou indisponibilidade de consulta diferente de zero estatístico legítimo.
+- Preservar conteúdo documental, retificações auditáveis e critérios de data explícitos; não alterar em lote sem plano de reversão.
+- Para IA: somente dados agregados e minimizados, sem nomes, histórico integral, PDF, identificadores ou pergunta literal enviados ao modelo; bloquear relatos até validação institucional.
+- Controle financeiro da IA manual e pré-pago; orçamento local com validade por lote, reserva atômica e conciliação auditada; **sem compra automática ou liberação de API paga**.
+- Suspender o Modo TV do CPC até existir representatividade temporal e aceite.
+- Preferência operacional declarada nas conversas: mudanças autônomas por GitHub/Supabase conectados, sem Codex salvo necessidade, respeitando autorizações.
+
+## 9. Regras de negócio a preservar
+
+1. **Unidade e hierarquia:** cada BO, serviço, auto ou abordagem conserva unidade de origem e, quando houver, subunidade; não duplicar pai/filha em consolidados.
+2. **Naturezas:** manter rótulo estatístico curto para descrições normativas extensas (por exemplo, VIAS DE FATO); consolidar grupos relacionados conforme catálogo de natureza aprovado. Solicitação de agrupamento **Maria da Penha/Violência Doméstica** inclui ameaças, lesões e violências domésticas pertinentes, mas o **aceite da implementação atual precisa ser verificado**, especialmente diante da falha de teste de naturezas da `main`.
+3. **Unidade estatística:** contagem de BO distinta de número de prisões, conduzidos, autos, pessoas, serviços, material e abordagens. Declarar medida e fonte.
+4. **Datas:** distinguir fato/ocorrência, elaboração de PPE/documento, inserção no sistema, autuação, embargo, serviço e abordagem. No GIRO, a série diária deve respeitar o fuso **America/Boa_Vista (UTC−04)**.
+5. **CIPA:** operações, fauna, multas, áreas constatadas e áreas embargadas têm fatos e datas próprios; evitar dupla contagem e supor perícia pelo texto.
+6. **CIPTUR:** `houve_remocao` representa auto com indicação de remoção, não veículo distinto removido.
+7. **CIPG/Cavalaria:** relatório e serviço informativo podem ter valor estatístico sem ser BO criminal.
+8. **Cadastros:** leitura de PDF é sugestão; operador revisa, corrige e salva; formulário deve limpar **todos** os campos para evitar contaminação pelo registro anterior.
+9. **Origem de ocorrências:** houve decisão de examinar relatos recentes para classificar origem; tratar evidência histórica e regras já aplicadas com cautela. **Indicador de policiais/autoridades envolvidos** deve iniciar nos **novos cadastros**, sem reclassificação retroativa automática; respeitar escopo de acesso restrito ao CPC.
+10. **Erro versus ausência:** resultados não carregados não são zeros; não preencher valores fictícios, coordenadas ou autorias presumidas.
+11. **Privacidade:** qualquer estatística de pessoas ou relato requer minimização, finalidade legítima, controle de acesso e validação.
+12. **Qualidade:** confrontar indicadores entre cadastro, dashboard, consulta e relatório sob filtros equivalentes e status documental correto.
+
+Regras anotadas a partir de conversas são **diretrizes de produto**. Onde não houve inspeção ou teste específico, não elevá-las artificialmente a status de implementadas/homologadas.
+
+## 10. Segurança e níveis de acesso
+
+- Perfis observados na configuração web: `ADMIN`, `ESTATISTICA`, `OPERADOR`, `COMANDANTE`, `CONSULTA`, sujeitos também a unidades, módulos e RLS. Administração dispõe de visão ampliada; usuários de unidade devem ver apenas escopo autorizado.
+- O comandante CPC utiliza o painel de consolidação, em caráter de leitura; não receber automaticamente edição de registros de outras unidades. Permissões de página são apenas uma camada de proteção, não o limite definitivo.
+- Controle de sessões com revogação, RLS, logs e funções administrativas está presente no banco/código. Autenticação real por dispositivo, perfis cruzados e múltiplas sessões ainda exige homologação periódica.
+- IA: permitir **exatamente duas identidades aprovadas**, uma conta ADMIN e uma conta COMANDANTE com unidade principal CPC. Não estender a todos os integrantes de qualquer perfil com o mesmo nome. Acesso à carteira/Edge bloqueado por padrão.
+- Na homologação hospedada, testes SQL transacionais com cinco identidades sintéticas aprovaram os cenários de autorizado/negado, revogação/expiração e saldo zero; **não** houve login real persistido. Validar Auth/Edge/navegador separadamente antes do uso.
+- Auditoria de segurança do Supabase operacional em 07/12/2026 identificou avisos em funções `SECURITY DEFINER` executáveis por papéis de API e aviso de proteção de senhas vazadas. São **achados de revisão**, não prova isolada de invasão. Verificar funções, grants e finalidade em procedimento específico; não expor segredos nem alterar políticas sem autorização. [Orientação Supabase](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable).
+
+## 11. Histórico de desenvolvimento (marcos rastreáveis)
+
+| Período | Marco e base de evidência |
+| --- | --- |
+| Agosto/2026 | Núcleo de BO, campos estruturados, TCOs, auditoria e autenticação em SQL/versionamento; conferir migrações legadas. |
+| Setembro/2026 | Expansão do 2º BPM para CPC e 1º BPM; hierarquia, escopo entre unidades e módulos, implantação de unidades especializadas. Migrações `supabase/migrations/`. |
+| Outubro/2026 | CIPA, CIPG, CIPTUR, GIRO, Cavalaria, BOPE, relatórios e mapas; correções de produtividade, RLS/segurança; decisão de encerrar Sheets e suspender TV. Plano de refinamento e arquivos de homologação. |
+| 18/10/2026 | Auditoria de quantidades importadas no 1º BPM (modelos e calibres confundidos com quantidades); correção documentada, rastreável e aplicada ao banco. [Auditoria histórica](docs/AUDITORIA_QUANTIDADES_1BPM_20261018.md). |
+| Novembro/2026 | Origem/identificadores, abordagens, escolas, Cavalaria/PPE, CIPG, naturezas múltiplas. Migrações de produção observadas até `corrigir_naturezas_multiplas_estatisticas_pr154`. |
+| 11–27/11/2026 | Desenvolvimento da IA segregada, carteira pré-paga, testes isolados e hospedados com ROLLBACK; PR #152 permanece Draft e sem merge. |
+| 27/11/2026 | `main` no SHA `4473dfa...`; Pages publicou com sucesso; CI de contrato teve **duas falhas**. |
+| 07/12/2026 | Inventário **somente leitura**, distinção entre status de código/ambiente/testes e criação de contexto mestre preparatório em branch documental, sem alterar produção ou `main`. |
+
+Datas históricas anteriores são marcos da documentação e migrações e não substituem um log único e completo de cada publicação.
+
+## 12. Autorizações e restrições operacionais
+
+**Autorização atual (07/12/2026):** consulta de leitura de históricos, GitHub e Supabase; criação/versionamento do **documento de continuidade** após avaliar efeitos automáticos. **Não autorizado nesta etapa:** alterar funções/HTML/SQL operacionais, migrar banco, criar ou modificar dados policiais, fazer merge/rebase funcional, ativar IA, comprar créditos, publicar/deployar site ou funções, modificar segurança/segredos, mexer em ambiente não SIE-CPC.
+
+- **Não acessar nem alterar recursos da MACUXI na Mata**, inclusive conta conectada sob esse nome. Usar exclusivamente o repositório `Estatisticas2bpm` e conexão Supabase `SIE-CPC`.
+- Não versionar dados pessoais, credenciais, segredos, logs sensíveis, sessões, BOs, narrativas ou relatórios protegidos; anonimizar qualquer evidência de teste.
+- A transição deste arquivo para `main` exige resolver o efeito de **deploy automático do GitHub Pages**: nova autorização específica ou procedimento institucional aprovado que evite deploy. Não contornar o bloqueio por `[skip ci]`, pois isso não comprova ausência de Pages.
+- Mudanças futuras sujeitas às autorizações disponíveis **naquele momento**; este documento é memória técnica, não consentimento permanente para operações sensíveis.
+- Revisar custo/hospedagem/segredos e políticas de terceiros antes de ativar qualquer serviço pago ou sincronização.
+
+## 13. Erros identificados e correções realizadas
+
+| Tema | Diagnóstico / correção documentada | Estado atual de evidência |
+| --- | --- | --- |
+| Importação de quantidades 1º BPM | Modelos e calibres interpretados como quantidades; retificação auditada e regressão no leitor | Migração e documento de auditoria; ainda cabem amostragens independentes |
+| Formulário após salvar BO | Campos de registro anterior permaneciam preenchidos; criados scripts/testes para limpeza integral | Arquivos de teste e correções na `main`; confirmar em sessão real e diferentes unidades |
+| Extração de histórico PDF | Mistura de narrativas e campos adjacentes solicitada para correção | Núcleo extrator e regressões; revisão com PDFs representativos ainda necessária |
+| Filtro anual CPC | Timeout e comportamento de zero falso; otimizações SQL e tratamento de interface registrados | Código/migrações e testes; homologação com perfil real pendente |
+| Consolidação de naturezas | Regras de natureza múltipla, simplificação de rótulos e grupos correlatos | Migração recente presente; **teste de contrato ainda falhando na `main`** |
+| Teste administrativo multiunidade | CI da `main` espera contrato antigo de rótulo/atributo do formulário | **Falha de teste**, não afirmar que interface necessariamente falha |
+| IA — segurança financeira | Reserva prévia, travas de custo e conciliações auditadas testadas com dados sintéticos | Branch/ambiente de homologação, não produção |
+| IA — sincronização | A `main` avançou; PR #152 não mesclável na revisão | Reavaliar conflitos sem fazer merge ou alterar produção |
+| Integrações ChatGPT | Chamadas sem seleção explícita da conta vinculada falhavam; seleção da conexão SIE-CPC/Estatisticas2bpm restabeleceu leitura | Corrigido no procedimento de uso da ferramenta, não é bug do site |
+
+**Evidência CI `main`:** [run 46016127564](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/46016127564), 27/11/2026, com falhas em `tests/admin-multiunidade.test.js` e `test-naturezas-estatisticas.cjs`; todos os demais testes do job não equivalem a homologação ponta a ponta.
+
+## 14. Testes executados e respectivas evidências
+
+| Teste/validação | Resultado comprovado | Fonte / ressalva |
+| --- | --- | --- |
+| GitHub Pages da `main` | **Build e deploy aprovados** para SHA `4473dfa...` | [run 46016126542](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/46016126542); não é aceite estatístico |
+| CI de contrato da `main` | **Falha**: 2 testes de contrato (admin multiunidade e naturezas) | [run 46016127564](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/46016127564) |
+| Branch IA antes da última documentação | Três jobs aprovados em versão de desenvolvimento anterior | [run 45520029075](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/45520029075); não confundir com `main` |
+| Homologação hospedada IA: autorizações SQL | **Aprovada** simulação com 5 identidades e regras de unicidade/unidade/perfil | [relatório parcial 27/11](https://github.com/Estatisticas2bpm/sistema-estatisticas/blob/feature/ia-cpc-admin-comandante-20261111/docs/IA_CPC_HOMOLOGACAO_HOSPEDADA_RESULTADOS_2026-11-27.md); transações revertidas |
+| Homologação hospedada IA: sessões | **Aprovada** simulação de sessão válida, alheia, inexistente, expirada e revogada | Relatório acima; **não** é login real Auth/Edge |
+| Homologação hospedada IA: carteira | Saldo inicial zero, sem consumo/créditos ou usuários designados persistentes | Metadados SQL / relatório; não houve chamada paga ao provedor |
+| Testes de contrato do sistema | Conjunto de testes JS/CJS amplo no repositório | A existência dos arquivos não representa aprovação geral: último job da `main` falhou |
+| Homologação institucional por perfis/unidade | **Pendente** | [roteiro institucional](HOMOLOGACAO_SIE_CPC_2026.md), sem assinatura/aceite completo |
+| Cartografia, PDF A4, CSV e dashboards autenticados | **Pendente como aceite integral** | Plano de refinamento; não inferir aprovação por capturas ou testes unitários isolados |
+
+Recomendação de evidência futura: registrar SHA, ambiente, data, cenário, papel/autorização, versão de migração, resultado esperado/obtido, evidência sanitizada, responsável e aprovação. Nunca copiar token, BO real ou dado de pessoa para issues e commits.
+
+## 15. Checklist geral de desenvolvimento
+
+| Prioridade | Item | Situação em 07/12/2026 | Critério para encerrar |
+| --- | --- | --- | --- |
+| P0 | Garantir fonte única Supabase, isolamento por unidade e controle de acesso | **Operacional em código/banco**, homologação de todos os perfis pendente | Testes reais RLS e acesso cruzado |
+| P0 | Corrigir duas falhas do CI da `main` | **PENDENTE** | Novo run `main` verde e revisão técnica |
+| P0 | Reconciliação estatística painel/consulta/PDF/BO | **PARCIAL** | Amostras e critérios iguais, aceite por unidade |
+| P0 | Tratar múltiplas naturezas, agrupamentos e deduplicação | **PARCIAL / regressão em falha** | Regressão verde e homologação com documentos |
+| P1 | Revisar cadastro e extração documental | **IMPLEMENTADO COM TESTES**, aceite documental pendente | Casos reais sanitizados e validação do operador |
+| P1 | Validar mapas, filtros, GPS, mobile e exportação | **IMPLEMENTADO NO CÓDIGO**, aceite pendente | Execução real por unidade/dispositivo |
+| P1 | Homologar módulos CIPA, CIPTUR, GIRO, CIPG, Cavalaria e BOPE | **CÓDIGO/ESQUEMA PRESENTES** | Aceite das regras específicas |
+| P1 | Homologação hospedada da IA (etapa 6 de 9 do plano próprio) | **PARCIAL** | Contas fictícias via Auth, Edge real, segredos de testes e auditoria |
+| P1 | Sincronizar PR #152 com a `main` | **PENDENTE**, sem permissão de merge aqui | Revisão de conflitos, CI e aprovação institucional |
+| P2 | Configurar API paga e liberar 2 identidades da IA | **NÃO AUTORIZADO/NÃO PUBLICADO** | Homologação prévia e aprovação específica |
+| P2 | Reavaliar Modo TV CPC | **SUSPENSO** | Três meses de dados adequados, decisão formal |
+| P0 | Publicar CONTEXTO_MESTRE_SIE_CPC.md na `main` | **PREPARADO EM BRANCH, PENDENTE** | Autorização para efeito do deploy automático, ou solução aprovada que o impeça |
+
+O plano da **IA** tem nove etapas próprias; o último checkpoint de conversa reportou cinco fechadas e sexta em execução. Não confundir esse número com a conclusão de todo o sistema: a `main` avançou depois do checkpoint, e o antigo item de sincronização deve ser reavaliado.
+
+## 16. Estado atual e próxima etapa
+
+**Retrato em 07/12/2026:**
+1. O SIE-CPC possui site publicado, banco operacional ativo, 66 tabelas e 164 migrações registradas, três Edge Functions operacionais e módulos especializados em código/banco.
+2. O GitHub Pages concluiu o último deploy observado, **mas o CI da `main` terminou com duas falhas**. Portanto não declarar o release totalmente validado.
+3. A IA está **somente em branch Draft e projeto de homologação**, sem implantação de código/função financeira no Supabase operacional. A etapa 6 continua **parcialmente homologada**, sem login real da Edge.
+4. A versão IA está atrás da `main` e sem merge liberado. Nenhuma funcionalidade, migração, ajuste financeiro ou deploy foi realizado na revisão de continuidade.
+5. **Este documento não pôde ser gravado diretamente na `main` sob a autorização atual**, porque o commit acionaria um deploy automático do GitHub Pages. Versão documental fica numa branch isolada para revisão.
+
+**Próximos passos recomendados, condicionados às autorizações cabíveis:**
+- **Documentação:** revisar este contexto e definir como torná-lo oficial na `main` sem violar a proibição de deploy; se o efeito automático do Pages for aceito futuramente, autorizar especificamente o commit.
+- **Qualidade:** corrigir os dois contratos que falharam na `main`, testar e documentar o novo SHA; essa é uma **tarefa futura**, não autorizada neste levantamento.
+- **SIE-CPC:** executar homologação institucional por unidade, perfil e fonte documental, conforme roteiro existente.
+- **IA:** completar Auth/Edge hospedados com contas fictícias e cobrança desativada; rever segredos e avisos de segurança; depois re-sincronizar PR #152 mediante nova autorização.
+- **Segurança:** revisar políticas e funções privilegiadas por finalidade, inclusive proteção de senhas, com equipe autorizada.
+
+## 17. Protocolo permanente de atualização do contexto
+
+1. **Antes de trabalhar** em qualquer nova solicitação do SIE-CPC: ler a versão mais recente do arquivo na branch principal (depois de publicado), conferir últimos commits, CI e ambiente envolvido; se o arquivo ainda estiver em branch documental, declará-lo como **provisório**.
+2. **Ao realizar alteração relevante** durante uma conversa autorizada: atualizar objetivos/regras afetadas, arquivos, migrations, ambientes, evidências, riscos, situação de testes/homologação/publicação, decisões e próximo passo.
+3. **Não registrar conclusão sem prova**: vincular teste, execução, SHA, migração, página e aceite. Se ainda não testado, anotar PENDENTE. Distinguir código em branch, código na `main`, banco de produção e homologação institucional.
+4. **Não registrar segredos ou informações operacionais sensíveis**. Referenciar apenas metadados e artefatos sanitizados, sem transcrever dados individuais.
+5. **Preservar histórico e revisões**: registrar data, resumo, evidência e mudança de status. Evitar reescrever decisões antigas sem explicitar que foram superadas.
+6. **Autorizações não são permanentes**: qualquer atualização no GitHub deve respeitar permissões atuais e os efeitos automáticos do commit. Não realizar tarefas em segundo plano; atualizar **quando houver nova interação e conexão disponível**.
+7. **Isolamento de contas:** usar exclusivamente a conexão GitHub da organização `Estatisticas2bpm` e a conexão Supabase identificada como `SIE-CPC`. **Nunca acessar ou modificar recursos da MACUXI na Mata**.
+8. **Antes de commit na `main`**: verificar se um simples `push` dispara CI e GitHub Pages; preservar restrições de não deploy. Um commit apenas de documentação também exige atenção.
+9. Na falta de evidência, registrar a lacuna e propor a consulta de leitura seguinte; nunca preencher inventário com suposições.
+
+**Resumo desta versão:** documentação consolidada por leitura e histórico de conversas; nenhum dado pessoal, segredo ou registro policial individual incluído; nenhuma operação no banco de produção; nenhum merge nem deploy. A oficialização na `main` permanece bloqueada pelo efeito automático de GitHub Pages.
