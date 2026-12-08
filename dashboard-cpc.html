@@ -109,24 +109,45 @@ main{width:min(1440px,96%);margin:-31px auto 45px}.panel{background:#fff;border:
 .cpcTabOculto{display:none!important}.cpcTabTitulo{width:min(1440px,96%);margin:0 auto 10px;color:#40566c;font-size:12px}.cpcTabTitulo strong{color:var(--navy)}
 .cpcAnaliseChamada{display:flex;justify-content:space-between;gap:15px;align-items:center;flex-wrap:wrap;background:#f0f6fc;border:1px solid #c9ddeb;border-radius:11px;padding:14px;margin:12px 0}
 .cpcAnaliseChamada p{margin:5px 0 0;font-size:12px;color:#536c81;max-width:780px}
-.cpcAnaliseCartoes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
-.cpcAnaliseCartao{background:#fff;border:1px solid #cddce9;border-left:4px solid #1c628f;border-radius:10px;padding:13px;text-align:left;cursor:pointer;font-family:inherit}
-.cpcAnaliseCartao small{display:block;color:#64748b;font-weight:850;text-transform:uppercase;font-size:10px}
-.cpcAnaliseCartao strong{display:block;font-size:24px;color:#0c3555;margin:6px 0}
-.cpcAnaliseCartao span{color:#1c628f;font-size:11px;font-weight:800}
-.cpcAnaliseCartao:hover,.cpcAnaliseLinha:hover{background:#eaf4fc}
-.cpcAnaliseGrade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:15px}
-.cpcAnaliseBox{border:1px solid #d9e5ef;background:#f8fbfe;border-radius:11px;padding:15px;min-width:0}
-.cpcAnaliseBox h3{font-size:14px;color:#133d5d;margin:0 0 9px}
-.cpcAnaliseBox p{color:#6a7d8d;font-size:11px;margin:0 0 12px}
-.cpcAnaliseLinha{display:flex;align-items:center;gap:9px;width:100%;border:0;border-bottom:1px solid #e1eaf2;background:transparent;color:#203d55;text-align:left;font:inherit;font-size:12px;padding:9px 3px;cursor:pointer}
-.cpcAnalisePos{font-size:10px;font-weight:900;color:#607c90;width:21px}
+#cpcAnaliseIntegrada{background:linear-gradient(180deg,#f3f7fb 0,#fff 280px);border:1px solid #d6e2ec;border-radius:18px;box-shadow:0 5px 22px #122f4d0a}
+#cpcAnaliseIntegrada .sectionTitle{padding-bottom:16px;border-bottom:1px solid #dce6ef;margin-bottom:14px}
+#cpcAnaliseIntegrada .sectionTitle h2{color:#102e4b;line-height:1.25}
+#cpcAnaliseIntegrada .sectionTitle p{max-width:790px;line-height:1.6}
+#cpcAnaliseIntegrada .sectionTitle .tag{white-space:nowrap}
+.cpcAnaliseResumo{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 20px;background:linear-gradient(115deg,#102f4c,#174f73);color:#fff;border-radius:14px;margin:18px 0 24px}
+.cpcAnaliseResumo small{display:block;font-size:10px;letter-spacing:.09em;text-transform:uppercase;font-weight:800;color:#c5dce9;margin-bottom:5px}
+#cpcAnaliseEscopo{display:block;font-size:13px;line-height:1.5;font-weight:650}
+.cpcAnaliseResumoTotal{border-left:1px solid #ffffff45;padding-left:20px;min-width:156px}
+#cpcAnaliseTotal{display:block;font-size:29px;font-variant-numeric:tabular-nums;line-height:1.1}
+#cpcAnaliseTotal .cpcValorOrigem{color:#fff;font-size:inherit;text-decoration:underline;text-underline-offset:4px}
+#cpcAnaliseTotal .cpcValorOrigem:hover{background:#ffffff20}
+.cpcAnaliseTituloProd{font-size:17px;color:#163650;margin:0 0 4px}
+.cpcAnaliseLegenda{font-size:12px;color:#50657a;margin:0 0 14px}
+.cpcAnaliseCartoes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 24px}
+.cpcAnaliseCartao{display:flex;flex-direction:column;align-items:stretch;min-width:0;min-height:166px;background:#fff;border:1px solid #d6e3ed;border-top:3px solid #245e83;border-radius:14px;padding:15px 16px 12px;text-align:left;cursor:pointer;font:inherit;box-shadow:0 3px 12px #132f4d0b;transition:background .15s,border-color .15s,box-shadow .15s}
+.cpcAnaliseCardTopo{display:flex;align-items:center;justify-content:space-between;gap:9px;min-height:36px}
+.cpcAnaliseCartao small{color:#405b70;font-weight:800;font-size:11px;line-height:1.35;letter-spacing:.025em;text-transform:uppercase;overflow-wrap:anywhere}
+.cpcAnaliseIcone{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;color:#195b83;background:#eaf3f9}
+.cpcAnaliseIcone svg{width:20px;height:20px}
+.cpcAnaliseCartao strong{display:block;font-size:32px;line-height:1.18;color:#102f4c;margin:9px 0 2px;font-variant-numeric:tabular-nums;font-weight:850}
+.cpcAnaliseUnidade{font-size:11px;color:#60778a;line-height:1.4}
+.cpcAnaliseLink{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid #e5edf3;margin-top:auto;padding-top:11px;color:#15587f;font-size:11px;font-weight:750}
+.cpcAnaliseLink span{font-size:16px;line-height:1}
+.cpcAnaliseCartao:hover{background:#f5faff;border-color:#8bb6d0;box-shadow:0 5px 18px #143b6217}
+.cpcAnaliseGrade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+.cpcAnaliseBox{border:1px solid #dbe5ed;background:#fff;border-radius:14px;padding:17px;min-width:0;box-shadow:0 3px 12px #122f4d08}
+.cpcAnaliseBox h3{font-size:15px;color:#133d5d;margin:0 0 8px;line-height:1.4}
+.cpcAnaliseBox p{color:#526a7d;font-size:12px;line-height:1.55;margin:0 0 12px}
+.cpcAnaliseLinha{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid #e7edf2;background:transparent;color:#203d55;text-align:left;font:inherit;font-size:12px;padding:10px 5px;cursor:pointer;border-radius:5px}
+.cpcAnaliseLinha:hover{background:#edf5fb}
+.cpcAnalisePos{font-size:10px;font-weight:800;color:#607c90;width:24px;flex:none}
 .cpcAnaliseNome{flex:1;min-width:0;overflow-wrap:anywhere}
-.cpcAnaliseLinha strong{font-variant-numeric:tabular-nums;color:#16496f}
+.cpcAnaliseLinha strong{font-variant-numeric:tabular-nums;color:#16496f;background:#eef5fa;border-radius:6px;padding:3px 7px}
 .cpcAnaliseAviso{border:1px solid #e8ba79;border-radius:8px;background:#fff5e8;color:#8a520a;padding:11px;font-size:12px;font-weight:700;margin:12px 0}
 .cpcAnaliseLinha:focus-visible,.cpcAnaliseCartao:focus-visible{outline:3px solid #327ca9;outline-offset:2px}
 @media(max-width:860px){.cpcAnaliseCartoes{grid-template-columns:repeat(2,minmax(0,1fr))}.cpcAnaliseGrade{grid-template-columns:1fr}}
-@media(max-width:480px){.cpcAnaliseCartoes{grid-template-columns:1fr}}
+@media(max-width:480px){.cpcAnaliseCartoes{grid-template-columns:1fr}.cpcAnaliseResumo{padding:14px}.cpcAnaliseResumoTotal{border-left:0;border-top:1px solid #ffffff45;padding:12px 0 0;min-width:0;width:100%}.cpcAnaliseCartao{min-height:150px}.cpcAnaliseBox{padding:13px}}
+@media(prefers-reduced-motion:reduce){.cpcAnaliseCartao{transition:none}}
 .cpcAnaliseMatriz{overflow-x:auto;max-width:100%;margin:12px 0}
 .cpcAnaliseMatriz table{border-collapse:collapse;width:100%;min-width:670px;font-size:12px}
 .cpcAnaliseMatriz th,.cpcAnaliseMatriz td{padding:10px 8px;border:1px solid #dbe5ef;text-align:center}
@@ -149,7 +170,7 @@ main{width:min(1440px,96%);margin:-31px auto 45px}.panel{background:#fff;border:
 #cpcAnaliseRecuperacao[hidden]{display:none!important}
 </style>
 <script src="naturezas-estatisticas.js?v=20261125-consolidacao1"></script><script src="auth-config.js"></script>
-<script src="auth-guard.js"></script><script src="estatistica-indicadores.js?v=20261012-1"></script><script src="cipa-home.js?v=20261012-rastreabilidade3"></script><script src="cipg-home.js?v=20261012-rastreabilidade3"></script><script src="cpc-rastreabilidade.js?v=20261014-documento1"></script><script src="cpc-detalhamento-origem.js?v=20261208-origem3"></script><script src="cpc-documento-leitura.js?v=20261208-documento3"></script><script src="cpc-indicadores-dashboard.js?v=20261208-indicadores2"></script><script src="cpc-analise-integrada.js?v=20261208-automatica1"></script><script src="cpc-indicadores-origem.js?v=20261208-1"></script><script src="indicadores-origem-envolvimento.js?v=20261106-1"></script>
+<script src="auth-guard.js"></script><script src="estatistica-indicadores.js?v=20261012-1"></script><script src="cipa-home.js?v=20261012-rastreabilidade3"></script><script src="cipg-home.js?v=20261012-rastreabilidade3"></script><script src="cpc-rastreabilidade.js?v=20261014-documento1"></script><script src="cpc-detalhamento-origem.js?v=20261208-origem3"></script><script src="cpc-documento-leitura.js?v=20261208-documento3"></script><script src="cpc-indicadores-dashboard.js?v=20261208-indicadores2"></script><script src="cpc-analise-integrada.js?v=20261208-executivo1"></script><script src="cpc-indicadores-origem.js?v=20261208-1"></script><script src="indicadores-origem-envolvimento.js?v=20261106-1"></script>
 </head>
 <body>
 <div id="loading" class="loading">Carregando central executiva do CPC...</div>
@@ -327,8 +348,9 @@ main{width:min(1440px,96%);margin:-31px auto 45px}.panel{background:#fff;border:
   <p id="cpcAnaliseStatus" class="status" role="status" aria-live="polite">A análise detalhada será carregada automaticamente ao aplicar os filtros.</p>
   <p id="cpcAnaliseConferencia" class="cpcAnaliseAviso" role="alert" hidden></p>
   <div id="cpcAnaliseConteudo" hidden>
-    <p class="filterScope"><span id="cpcAnaliseEscopo">Escopo selecionado</span> · <strong id="cpcAnaliseTotal">0</strong> BO(s) analisados</p>
-    <h3 data-cpc-analise-area="produtividade">Resumo da produtividade operacional</h3>
+    <div class="cpcAnaliseResumo"><div><small>Escopo e período</small><span id="cpcAnaliseEscopo">Escopo selecionado</span></div><div class="cpcAnaliseResumoTotal"><small>BOs analisados</small><strong id="cpcAnaliseTotal">0</strong></div></div>
+    <h3 class="cpcAnaliseTituloProd" data-cpc-analise-area="produtividade">Resumo da produtividade operacional</h3>
+    <p class="cpcAnaliseLegenda" data-cpc-analise-area="produtividade">Selecione um indicador para consultar os boletins que compõem o resultado.</p>
     <div id="cpcAnaliseProdutividade" class="cpcAnaliseCartoes" data-cpc-analise-area="produtividade"></div>
     <div class="cpcAnaliseGrade">
       <div class="cpcAnaliseBox" data-cpc-analise-area="produtividade"><h3>Ocorrências por comandante de viatura</h3><p>BOs por comandante e unidade operacional registrada na ocorrência (não lotação funcional).</p><div id="cpcAnaliseComandantes"></div></div>
