@@ -11,7 +11,7 @@ const displayName=s=>String(s||'').replace(/^(\d+)BPM$/i,(_,n)=>n+'º BPM');
 const documentos=new Map();
 const tamanhoPagina=12;
 const idValido=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||''));
-let atual='',pagina=0,termo='',fonte='',indicador='',iniciado=false;
+let atual='',pagina=0,termo='',fonte='',indicador='',iniciado=false,focoAnterior=null;
 function linhasAtuais(){
   const todos=documentos.get(atual)?.linhas||[];
   const t=normalizar(termo);
@@ -51,6 +51,7 @@ function montar(){
 function abrir(sigla,indicadorSelecionado=''){
   if(!documentos.has(sigla))return;
   inicializar();
+  if(!atual)focoAnterior=document.activeElement;
   atual=sigla;pagina=0;termo='';fonte='';indicador=String(indicadorSelecionado||'');
   const d=documentos.get(sigla);
   const painel=$('cpcDetalhamentoOrigem');
@@ -75,6 +76,7 @@ function fechar(){
   const painel=$('cpcDetalhamentoOrigem');
   if(painel)painel.hidden=true;
   atual='';pagina=0;termo='';fonte='';indicador='';
+  if(focoAnterior?.isConnected)focoAnterior.focus?.();focoAnterior=null;
 }
 function registrar(sigla,linhas,parcial,inicio,fim,aviso=''){
   documentos.set(String(sigla),{
@@ -104,6 +106,7 @@ function inicializar(){
   if(!$('cpcDetalhamentoOrigem'))return;
   iniciado=true;
   $('cpcOrigemFechar').addEventListener('click',fechar);
+  document.addEventListener?.('keydown',e=>{if(!atual||!$('cpcDocumentoLeitura')?.hidden)return;if(e.key==='Escape'){e.preventDefault();fechar();}});
   $('cpcOrigemBusca').addEventListener('input',e=>{
     termo=e.target.value;pagina=0;montar();
   });
@@ -125,5 +128,5 @@ function inicializar(){
     global.CpcDocumentoLeitura?.abrir(linha);
   });
 }
-global.CpcDetalhamentoOrigem=Object.freeze({abrir,fechar,registrar,reiniciar,linhasAtuais,valorMedida});
+global.CpcDetalhamentoOrigem=Object.freeze({abrir,fechar,registrar,reiniciar,linhasAtuais,valorMedida,estaAberto:sigla=>atual===sigla&&!$('cpcDetalhamentoOrigem')?.hidden});
 })(window);
