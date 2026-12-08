@@ -360,3 +360,14 @@ A [validação oficial 48139226925](https://github.com/Estatisticas2bpm/sistema-
 Proteção ativa nas duas branches novamente confirmada. Os workflows permaneceram restritos aos gatilhos anteriormente verificados; nenhum PR da branch documental para main ou execução de Actions nessa branch foi identificado antes do registro. O repositório continua público e este registro contém somente metadados sanitizados.
 
 **Próxima etapa:** revisão de segurança do Supabase exclusivamente em leitura, com análise individual das funções privilegiadas e dos avisos existentes, antes de propor alterações específicas; manter pendentes a conciliação estatística, a homologação institucional, a atualização do percentual global e a IA isolada. Não efetuar migrações nem alterar permissões com base somente neste registro.
+
+
+### Revisão preliminar de segurança — 08/12/2026
+
+**Checkpoint documental 2026-12-08.4.** Autorizada a auditoria exclusivamente em leitura. Consultados os diagnósticos de segurança e os metadados do banco operacional, incluindo privilégios, políticas RLS, funções e configuração de armazenamento. Não foram consultados conteúdos de documentos, fotografias ou linhas de ocorrências. Nenhuma migração, alteração de usuário, privilégio, política ou configuração foi realizada.
+
+Foi confirmada a existência de mecanismos de isolamento e autenticação no banco. A revisão de metadados produziu achados que exigem avaliação de menor privilégio, segurança de armazenamento, configuração de autenticação e consistência das regras de acesso. Por se tratar de repositório público, não registrar aqui nomes de objetos afetados, detalhes exploráveis, consultas de verificação ou evidências operacionais. Os resultados técnicos detalhados foram apresentados ao responsável na interação autorizada. A análise não comprova exploração, vazamento nem certifica segurança integral.
+
+**Estado:** inventário e diagnóstico preliminar executados; validação prática com perfis reais e plano de correção ainda pendentes. Próxima etapa: preparar propostas de correção restritas, com análise de dependências, testes em ambiente isolado e reversão, submetendo cada mudança de produção à autorização correspondente. Preservar os fluxos das unidades, a leitura do comando e o acesso legítimo aos documentos. As demais pendências estatísticas, homologação institucional, revisão do progresso e IA permanecem abertas.
+
+A main continua protegida e no commit oficial anteriormente registrado; o workflow documental foi relido, sem novos gatilhos identificados. Este registro é exclusivamente documental e sanitizado.
