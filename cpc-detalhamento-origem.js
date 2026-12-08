@@ -36,12 +36,13 @@ function montar(){
     const disponivel=idValido(x.registro_id)&&!!x.origem_tabela;
     const ref=disponivel?'<button type="button" class="cpcOrigemVerDocumento" data-documento-index="'+(pagina*tamanhoPagina+i)+'" aria-label="Abrir cadastro '+esc(x.referencia)+'">'+esc(x.referencia)+' ↗</button>':
       '<span title="Cadastro completo indisponível">'+esc(x.referencia)+'</span>';
-    return '<tr><td>'+esc(x.data)+'</td><td>'+esc(x.fonte)+'</td>'+
+    return '<tr><td>'+esc(x.data)+'</td><td>'+esc(x.fonte)+(x.unidade_operacional?'<small class="cpcOrigemUnidade">'+esc(x.unidade_operacional)+'</small>':'')+'</td>'+
       '<td class="cpcOrigemReferencia">'+ref+'</td>'+
       '<td>'+esc(x.descricao)+'</td><td class="cpcOrigemMedida">'+valorMedida(x)+'</td>'+
       '<td>'+esc(x.criterio)+'</td></tr>';
   }).join('')||'<tr><td colspan="6" class="cpcOrigemSemResultados">Nenhum registro corresponde à pesquisa.</td></tr>';
-  $('cpcOrigemQuantidade').textContent=filtradas.length+' registro(s) relacionado(s) ao indicador · '+d.linhas.length+' registro(s) de origem. Valores somados podem diferir da quantidade de documentos.';
+  $('cpcOrigemQuantidade').textContent=filtradas.length+' registro(s) relacionado(s) ao indicador · '+d.linhas.length+' registro(s) de origem. Valores somados podem diferir da quantidade de documentos.'+
+    (indicador&&filtradas.length?' · Soma das contribuições exibidas: '+filtradas.reduce((s,x)=>s+(Number(x.quantidade)||0),0).toLocaleString('pt-BR',{maximumFractionDigits:2}):'');
   $('cpcOrigemPagina').textContent='Página '+(pagina+1)+' de '+totalPaginas;
   $('cpcOrigemAnterior').disabled=pagina===0;
   $('cpcOrigemProximo').disabled=pagina===totalPaginas-1;
@@ -60,7 +61,7 @@ function abrir(sigla,indicadorSelecionado=''){
   if(identificacaoCiptur)identificacaoCiptur.hidden=sigla!=='CIPTUR';
   const aviso=$('cpcOrigemAlerta');
   aviso.hidden=!d.parcial;
-  aviso.textContent=d.parcial?'A consulta de uma fonte especializada falhou. A trilha está incompleta; não interprete dados ausentes como zero.':'';
+  aviso.textContent=d.parcial?(d.aviso||'A consulta de uma fonte especializada falhou. A trilha está incompleta; não interprete dados ausentes como zero.'):'';
   $('cpcOrigemBusca').value='';
   const fontes=[...new Set(d.linhas.map(x=>x.fonte).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   $('cpcOrigemFonte').innerHTML='<option value="">Todas as fontes</option>'+
@@ -68,15 +69,16 @@ function abrir(sigla,indicadorSelecionado=''){
   painel.hidden=false;
   montar();
   painel.scrollIntoView?.({behavior:'smooth',block:'start'});
+  $('cpcOrigemFechar').focus?.();
 }
 function fechar(){
   const painel=$('cpcDetalhamentoOrigem');
   if(painel)painel.hidden=true;
   atual='';pagina=0;termo='';fonte='';indicador='';
 }
-function registrar(sigla,linhas,parcial,inicio,fim){
+function registrar(sigla,linhas,parcial,inicio,fim,aviso=''){
   documentos.set(String(sigla),{
-    linhas:Array.isArray(linhas)?linhas:[],parcial:!!parcial,inicio:String(inicio||''),fim:String(fim||'')
+    linhas:Array.isArray(linhas)?linhas:[],parcial:!!parcial,inicio:String(inicio||''),fim:String(fim||''),aviso:String(aviso||'')
   });
 }
 function reiniciar(){
