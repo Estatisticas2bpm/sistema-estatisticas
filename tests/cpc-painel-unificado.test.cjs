@@ -11,7 +11,7 @@ for(const id of ['cpcAnaliseIntegrada','cpcAnaliseCarregar','cpcAnaliseStatus','
   'cpcAnaliseLogradouros','cpcAnaliseMatrizCabecalho','cpcAnaliseMatrizTurnos','cpcAnaliseGraficoDias'])assert.match(html,new RegExp('id="'+id+'"'),id);
 assert.match(html,/Painel Estatístico Integrado do CPC/);
 assert.match(html,/<main>\s*<section class="panel">/,'filtros continuam visíveis durante o carregamento');
-assert.match(html,/cpc-analise-integrada\.js\?v=20261208-naturezas-unidades1/);
+assert.match(html,/cpc-analise-integrada\.js\?v=20261208-rastreabilidade2/);
 assert.match(html,/CpcAnaliseIntegrada\?\.configurar\(db,args,hierarquiaUnidades,r\.data\.resumo\?\.total_ocorrencias,catalogoTerritorial\)/);
 assert.match(html,/CpcAnaliseIntegrada\?\.resetar\(\)/);
 assert.doesNotMatch(html,/<a href="dashboard\.html">/,'CPC não aponta para dashboard duplicado');
