@@ -348,3 +348,15 @@ O plano de refinamento existente registra 121 de 175 itens marcados como conclu�
 
 Prioridades: concluir a integração autorizada do PR #159 e verificar CI da main; confirmar o aceite da carga automática; revisar equivalência dos contratos estatísticos e a homologação institucional por unidade/perfil; revisar os avisos de segurança e controles administrativos; atualizar o inventário de progresso e retomar a IA em ambiente isolado. Nenhuma alteração funcional, migração, merge ou publicação é autorizada apenas por este registro documental.
 
+
+### Regularização do CI da main — 08/12/2026
+
+**Checkpoint documental 2026-12-08.3.** Após autorização expressa do responsável, o [PR #159](https://github.com/Estatisticas2bpm/sistema-estatisticas/pull/159) foi integrado à main protegida, sem desabilitar verificações. Commit oficial `f5aba37dfee415100feda9a4fbbd32055a16c062`. A conferência do commit identificou exclusivamente os dois arquivos de teste previstos.
+
+A [validação oficial 48139226925](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/48139226925) concluiu com sucesso: 133 arquivos de teste executados, zero falhas; verificações de sintaxe do JavaScript externo e dos scripts HTML aprovadas. As duas falhas de contrato anteriormente abertas ficam encerradas quanto ao CI. Isto não constitui homologação integral das regras estatísticas ou dos perfis reais.
+
+[Execução Pages 48139225662](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/48139225662): Publicação confirmada com sucesso. Não houve alteração funcional, de dados, de permissões ou de workflow no PR.
+
+Proteção ativa nas duas branches novamente confirmada. Os workflows permaneceram restritos aos gatilhos anteriormente verificados; nenhum PR da branch documental para main ou execução de Actions nessa branch foi identificado antes do registro. O repositório continua público e este registro contém somente metadados sanitizados.
+
+**Próxima etapa:** revisão de segurança do Supabase exclusivamente em leitura, com análise individual das funções privilegiadas e dos avisos existentes, antes de propor alterações específicas; manter pendentes a conciliação estatística, a homologação institucional, a atualização do percentual global e a IA isolada. Não efetuar migrações nem alterar permissões com base somente neste registro.
