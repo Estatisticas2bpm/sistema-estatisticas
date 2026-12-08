@@ -168,6 +168,7 @@ async function abrir(spec,esperado){
   };
   if(spec.funcional&&!c.envolvimento)return;
   mostrar([],'Consultando registros de origem e conferindo o total...');
+  const aindaAberto=()=>e===epoca&&n===clique&&global.CpcDetalhamentoOrigem.estaAberto('EXECUTIVO');
   try{
     let rows,valor;
     if(Array.isArray(spec.linhas)){rows=spec.linhas.map(x=>({...x,indicadores:[titulo]}));}
@@ -183,6 +184,7 @@ async function abrir(spec,esperado){
         valor=new Set(lista.filter(x=>ids.has(x.id)).map(x=>x.escola_id)).size;
       }
     }
+    if(!aindaAberto())return;
     if(rows.some(x=>!uuid(x.registro_id)))throw Error('Fonte com identificadores inválidos.');
     if(valor==null)valor=rows.reduce((s,x)=>s+num(x.quantidade),0);
     if(Math.abs(valor-Number(esperado))>1e-7||!Number.isFinite(Number(esperado))){
@@ -190,7 +192,7 @@ async function abrir(spec,esperado){
       return;
     }
     mostrar(rows,null);
-  }catch(_){mostrar([],'Não foi possível consultar ou reconciliar os registros de origem neste recorte. Nenhum registro de outro período será exibido.');}
+  }catch(_){if(aindaAberto())mostrar([],'Não foi possível consultar ou reconciliar os registros de origem neste recorte. Nenhum registro de outro período será exibido.');}
 }
 function botao(valor,spec){
   if(valor==null||valor==='N/D'||valor==='—'||!Number.isFinite(Number(valor)))return esc(valor??'—');
