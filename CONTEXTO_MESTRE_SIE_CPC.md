@@ -1,6 +1,6 @@
 # CONTEXTO MESTRE — SIE-CPC / PMRR
 
-**Levantamento em:** 07/12/2026. **Escopo:** Sistema Integrado de Estatísticas Operacionais do Comando de Policiamento da Capital (SIE-CPC). **Repositório:** [Estatisticas2bpm/sistema-estatisticas](https://github.com/Estatisticas2bpm/sistema-estatisticas).
+**Levantamento-base em:** 07/12/2026. **Última atualização verificada:** 08/12/2026. **Escopo:** Sistema Integrado de Estatísticas Operacionais do Comando de Policiamento da Capital (SIE-CPC). **Repositório:** [Estatisticas2bpm/sistema-estatisticas](https://github.com/Estatisticas2bpm/sistema-estatisticas).
 
 > **Fonte oficial e permanente de continuidade, decisão institucional de 07/12/2026:** o documento reside **exclusivamente** na branch `docs/contexto-mestre-sie-cpc-20261207`. **Não precisa e não deve ser integrado à `main`** nesta política. O ChatGPT está permanentemente autorizado a atualizar *somente este arquivo Markdown* nessa branch quando houver mudanças relevantes durante interações com o projeto, verificando gravação e informando o commit. Isso não constitui monitoramento nem trabalho em segundo plano.
 >
@@ -207,6 +207,22 @@ Datas históricas anteriores são marcos da documentação e migrações e não 
 - Mudanças futuras sujeitas às autorizações disponíveis **naquele momento**; este documento é memória técnica, não consentimento permanente para operações sensíveis.
 - Revisar custo/hospedagem/segredos e políticas de terceiros antes de ativar qualquer serviço pago ou sincronização.
 
+### Atualização de georreferenciamento — commit de 07/12/2026
+
+A `main` foi atualizada pelo commit [`8d7159178f3f21cccc70128e36527d7226b90a76`](https://github.com/Estatisticas2bpm/sistema-estatisticas/commit/8d7159178f3f21cccc70128e36527d7226b90a76), que modifica **somente** `cadastro-base.html` e adiciona `tests/cadastro-coordenadas-edicao.test.cjs`. Esse código foi **publicado** no GitHub Pages (execução [47910222691](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/47910222691), 07/12/2026, sucesso). O teste de regressão de coordenadas **passou** na execução da CI [47910223090](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/47910223090).
+
+Detalhes verificados no diff:
+- Entrada manual de latitude e longitude em graus decimais, incluindo valor `0`, vírgula decimal, validação de intervalos e preenchimento dos campos de persistência;
+- Coordenadas explícitas manuais têm prioridade sobre seleção **automática** de endereço ou geocodificação do número, evitando sobrescrever GPS em uso;
+- Na opção de coordenadas válidas, a busca automática de endereço pelo PDF não deve deslocar a localização; o endereço do PDF pode permanecer como referência de pesquisa;
+- Ao editar ocorrência, latitude/longitude salvas são restauradas, e quando o endereço original não muda, o geocodificador não substitui silenciosamente a posição;
+- A seleção **explícita** de outro endereço no Google Maps pode substituir a localização manual por decisão do operador;
+- Tratamento da CIPA preservado; os campos `latitude` e `longitude` são preparados para o payload de salvamento.
+
+**Precisão do status:** IMPLEMENTADO NA `main`, TESTADO EM CENÁRIOS AUTOMATIZADOS, PUBLICADO NO PAGES; **NÃO HOMOLOGADO em sessão real do cadastro**, pois não foi apresentada evidência de salvamento, reabertura, edição e exibição de pontos em ambiente autenticado. O teste de regressão não substitui auditoria por caso real, mas não há base para descrever essa correção como código ainda não implementado.
+
+**Pendência de diagnóstico do usuário:** identificar se algum cenário específico continua falhando após esse commit (cadastro novo, edição, importação de PDF, coordenadas de área rural, CIPA ou visualização do mapa). Não realizar novas mudanças funcionais apenas pela descrição genérica de "corrigir coordenadas".
+
 ## 13. Erros identificados e correções realizadas
 
 | Tema | Diagnóstico / correção documentada | Estado atual de evidência |
@@ -222,6 +238,8 @@ Datas históricas anteriores são marcos da documentação e migrações e não 
 | Integrações ChatGPT | Chamadas sem seleção explícita da conta vinculada falhavam; seleção da conexão SIE-CPC/Estatisticas2bpm restabeleceu leitura | Corrigido no procedimento de uso da ferramenta, não é bug do site |
 
 **Evidência CI `main`:** [run 46016127564](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/46016127564), 27/11/2026, com falhas em `tests/admin-multiunidade.test.js` e `test-naturezas-estatisticas.cjs`; todos os demais testes do job não equivalem a homologação ponta a ponta.
+
+**Atualização 08/12/2026:** o último [workflow de validação da `main`, run 47910223090](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/47910223090), concluiu com **falha geral por dois testes anteriores**: `tests/admin-multiunidade.test.js` e `test-naturezas-estatisticas.cjs`. Na mesma execução o teste novo `tests/cadastro-coordenadas-edicao.test.cjs` concluiu com **PASS** (GPS manual, reabertura, legado com endereço, edição urbana, CIPA, busca automática e seleção explícita). Não declarar CI global verde.
 
 ## 14. Testes executados e respectivas evidências
 
@@ -248,6 +266,7 @@ Recomendação de evidência futura: registrar SHA, ambiente, data, cenário, pa
 | P0 | Reconciliação estatística painel/consulta/PDF/BO | **PARCIAL** | Amostras e critérios iguais, aceite por unidade |
 | P0 | Tratar múltiplas naturezas, agrupamentos e deduplicação | **PARCIAL / regressão em falha** | Regressão verde e homologação com documentos |
 | P1 | Revisar cadastro e extração documental | **IMPLEMENTADO COM TESTES**, aceite documental pendente | Casos reais sanitizados e validação do operador |
+| P1 | Correção de coordenadas GPS no cadastro/edição (commit 8d715917) | **PUBLICADA E TESTADA AUTOMATICAMENTE; SEM HOMOLOGAÇÃO REAL** | Repetir cadastro/edição com GPS e endereço em sessão autorizada, validar banco/mapa com evidências sem divulgar coordenadas operacionais |
 | P1 | Validar mapas, filtros, GPS, mobile e exportação | **IMPLEMENTADO NO CÓDIGO**, aceite pendente | Execução real por unidade/dispositivo |
 | P1 | Homologar módulos CIPA, CIPTUR, GIRO, CIPG, Cavalaria e BOPE | **CÓDIGO/ESQUEMA PRESENTES** | Aceite das regras específicas |
 | P1 | Homologação hospedada da IA (etapa 6 de 9 do plano próprio) | **PARCIAL** | Contas fictícias via Auth, Edge real, segredos de testes e auditoria |
@@ -274,6 +293,16 @@ O plano da **IA** tem nove etapas próprias; o último checkpoint de conversa re
 - **SIE-CPC:** executar homologação institucional por unidade, perfil e fonte documental, conforme roteiro existente.
 - **IA:** completar Auth/Edge hospedados com contas fictícias e cobrança desativada; rever segredos e avisos de segurança; depois re-sincronizar PR #152 mediante nova autorização.
 - **Segurança:** revisar políticas e funções privilegiadas por finalidade, inclusive proteção de senhas, com equipe autorizada.
+
+### Retomada verificada em 08/12/2026
+
+- **Produção GitHub:** `main` no commit `8d7159178f3f21cccc70128e36527d7226b90a76`, um commit à frente do levantamento anterior (alterações apenas no cadastro de coordenadas e seu teste).
+- **Publicação:** GitHub Pages [47910222691](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/47910222691) concluído com sucesso para essa versão. **Não equivale à homologação funcional**.
+- **CI:** [47910223090](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/47910223090) falha em dois testes não relacionados a coordenadas; novo teste de coordenadas aprovado.
+- **Supabase:** projetos `sistema-estatisticas-2bpm` (operacional) e `sie-cpc-ia-homologacao` (IA) consultados com status `ACTIVE_HEALTHY`. Nenhuma migração ou dado operacional modificado nesta atualização.
+- **IA:** [PR #152](https://github.com/Estatisticas2bpm/sistema-estatisticas/pull/152) segue aberto, Draft, não mesclado e `mergeable=false`, conforme consulta atual.
+- **Próxima ação no tema coordenadas:** definir o cenário exato relatado pelo operador, executar validação autenticada do fluxo de criação/edição e confirmar persistência e ponto no mapa. Não deduzir que novo bug exista antes da reprodução.
+- **Controle de mudanças desta revisão:** somente Contexto Mestre foi atualizado em sua branch documental permanente; sem merge, alteração funcional, migração ou deploy induzido por esta documentação.
 
 ## 17. Protocolo permanente de atualização do contexto
 
