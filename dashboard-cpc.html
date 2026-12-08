@@ -146,9 +146,10 @@ main{width:min(1440px,96%);margin:-31px auto 45px}.panel{background:#fff;border:
 
 
 
+#cpcAnaliseRecuperacao[hidden]{display:none!important}
 </style>
 <script src="naturezas-estatisticas.js?v=20261125-consolidacao1"></script><script src="auth-config.js"></script>
-<script src="auth-guard.js"></script><script src="estatistica-indicadores.js?v=20261012-1"></script><script src="cipa-home.js?v=20261012-rastreabilidade3"></script><script src="cipg-home.js?v=20261012-rastreabilidade3"></script><script src="cpc-rastreabilidade.js?v=20261014-documento1"></script><script src="cpc-detalhamento-origem.js?v=20261208-origem3"></script><script src="cpc-documento-leitura.js?v=20261208-documento3"></script><script src="cpc-indicadores-dashboard.js?v=20261208-indicadores2"></script><script src="cpc-analise-integrada.js?v=20261208-rastreabilidade2"></script><script src="cpc-indicadores-origem.js?v=20261208-1"></script><script src="indicadores-origem-envolvimento.js?v=20261106-1"></script>
+<script src="auth-guard.js"></script><script src="estatistica-indicadores.js?v=20261012-1"></script><script src="cipa-home.js?v=20261012-rastreabilidade3"></script><script src="cipg-home.js?v=20261012-rastreabilidade3"></script><script src="cpc-rastreabilidade.js?v=20261014-documento1"></script><script src="cpc-detalhamento-origem.js?v=20261208-origem3"></script><script src="cpc-documento-leitura.js?v=20261208-documento3"></script><script src="cpc-indicadores-dashboard.js?v=20261208-indicadores2"></script><script src="cpc-analise-integrada.js?v=20261208-automatica1"></script><script src="cpc-indicadores-origem.js?v=20261208-1"></script><script src="indicadores-origem-envolvimento.js?v=20261106-1"></script>
 </head>
 <body>
 <div id="loading" class="loading">Carregando central executiva do CPC...</div>
@@ -318,12 +319,12 @@ main{width:min(1440px,96%);margin:-31px auto 45px}.panel{background:#fff;border:
       <p>Informações do Dashboard Completo integradas aos filtros de unidade, período e território do CPC. Os dados de BO são separados das atividades especializadas.</p></div>
     <span class="tag">SOMENTE LEITURA</span>
   </div>
-  <div class="cpcAnaliseChamada">
-    <div><strong>Análise operacional aprofundada</strong>
-      <p>Para preservar o desempenho, os detalhes de ocorrências são consultados somente quando solicitados. Selecione a unidade e as datas acima, clique em “Aplicar filtros” e carregue esta análise.</p></div>
-    <button id="cpcAnaliseCarregar" type="button" class="btn">Carregar análise detalhada</button>
+  <div class="cpcAnaliseChamada" id="cpcAnaliseRecuperacao" hidden>
+    <div><strong>Consulta detalhada indisponível</strong>
+      <p>Tente novamente com os filtros aplicados ou selecione um período menor.</p></div>
+    <button id="cpcAnaliseCarregar" type="button" class="btn">Tentar novamente</button>
   </div>
-  <p id="cpcAnaliseStatus" class="status" role="status" aria-live="polite">Aplique os filtros e clique em “Carregar análise detalhada”.</p>
+  <p id="cpcAnaliseStatus" class="status" role="status" aria-live="polite">A análise detalhada será carregada automaticamente ao aplicar os filtros.</p>
   <p id="cpcAnaliseConferencia" class="cpcAnaliseAviso" role="alert" hidden></p>
   <div id="cpcAnaliseConteudo" hidden>
     <p class="filterScope"><span id="cpcAnaliseEscopo">Escopo selecionado</span> · <strong id="cpcAnaliseTotal">0</strong> BO(s) analisados</p>
@@ -819,6 +820,7 @@ async function carregar(){
     renderEscolasCpc(ocpi.data,ocpi.error||(!ocpi.data?.autorizado?'sem autorização':null));
     window.CpcAnaliseIntegrada?.configurar(db,args,hierarquiaUnidades,r.data.resumo?.total_ocorrencias,catalogoTerritorial);
     document.querySelector('main').classList.remove('cpcConsultaSemResultado');
+    window.CpcAnaliseIntegrada?.carregar();
     window.CpcIndicadoresDashboard.carregar(db,args,hierarquiaUnidades).catch(function(e){console.error(e);if(versao===versaoConsultaCpc)$('cpcIndicadoresEspecificos').textContent='Erro ao consultar indicadores especializados.'});
     $('status').textContent='Filtro aplicado: '+br(inicio)+' a '+br(fim)+' · '+n(r.data.resumo?.total_ocorrencias).toLocaleString('pt-BR')+' ocorrências policiais no escopo. Os indicadores especializados possuem critérios próprios descritos abaixo.';
   }catch(e){
