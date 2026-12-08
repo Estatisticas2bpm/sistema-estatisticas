@@ -415,3 +415,8 @@ Após a publicação, a conferência de metadados constatou ausência de objetos
 **Estado:** retirada da interface publicada e bloqueio dos envios normais implementado e verificado por metadados. Encerramento administrativo e homologação final pendentes. Preservar extração documental PPE, identidade visual e dados estatísticos. Próxima etapa: concluir o ajuste administrativo do armazenamento e homologar cadastro e relatório; depois retomar os demais itens do plano de segurança. Nenhuma exclusão de acervo autorizada.
 
 A branch documental permanece protegida, separada da main e com gatilhos de publicação inalterados. Registro exclusivamente documental e sanitizado.
+
+
+### Pausa nas regularizações restantes — 08/12/2026
+
+**Checkpoint documental 2026-12-08.9.** O responsável decidiu deixar pendentes, por enquanto, o ajuste administrativo final do armazenamento descontinuado e as demais regularizações. Não prosseguir com essas alterações, migrações ou publicações até nova autorização. Preservar as entregas já publicadas e as medidas de segurança já aplicadas, sem revertê-las. Permanecem abertas as pendências do checkpoint anterior, a revisão dos demais controles de segurança, a homologação funcional, a conciliação estatística, a revisão do progresso global e a IA. Ao retomar, consultar este documento e verificar o estado real dos ambientes. Nenhum prazo ou retomada automática foi definido. Esta interação alterou somente o Contexto Mestre.
