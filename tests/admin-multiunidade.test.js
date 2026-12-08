@@ -22,7 +22,7 @@ const fim=guard.indexOf('\n  }',inicio);
 assert.ok(inicio>=0&&fim>inicio);
 const seletor=guard.slice(inicio,fim+4);
 async function testarSeletor(papel,ctx,rotulo){
-  const criar=tag=>({tag,dataset:{},style:{},attrs:{},children:[],value:'',setAttribute(k,v){this.attrs[k]=v},appendChild(e){this.children.push(e);return e},addEventListener(){}});
+  const criar=tag=>({tag,dataset:{},style:{},attrs:{},children:[],value:'',setAttribute(k,v){this.attrs[k]=v},appendChild(e){this.children.push(e);return e},append(...els){this.children.push(...els)},addEventListener(){}});
   const badge=criar('div');
   let consultas=0;
   const document={getElementById:()=>badge,createElement:criar};
