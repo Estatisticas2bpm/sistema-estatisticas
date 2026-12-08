@@ -371,3 +371,14 @@ Foi confirmada a existência de mecanismos de isolamento e autenticação no ban
 **Estado:** inventário e diagnóstico preliminar executados; validação prática com perfis reais e plano de correção ainda pendentes. Próxima etapa: preparar propostas de correção restritas, com análise de dependências, testes em ambiente isolado e reversão, submetendo cada mudança de produção à autorização correspondente. Preservar os fluxos das unidades, a leitura do comando e o acesso legítimo aos documentos. As demais pendências estatísticas, homologação institucional, revisão do progresso e IA permanecem abertas.
 
 A main continua protegida e no commit oficial anteriormente registrado; o workflow documental foi relido, sem novos gatilhos identificados. Este registro é exclusivamente documental e sanitizado.
+
+
+### Regularização de privilégios do banco — 08/12/2026
+
+**Checkpoint documental 2026-12-08.5.** Após autorização do responsável para a primeira correção do plano de segurança, realizou-se uma alteração restrita de menor privilégio no ambiente operacional. Migração registrada e confirmada no histórico do Supabase: versão `20261208192052`. Os metadados antes e depois comprovam a remoção das concessões excedentes no escopo das tabelas auditadas. Foram comparadas 1.188 combinações de outras permissões, mantendo-se seus valores, os controles RLS e os privilégios do serviço interno. Validações transacionais foram aprovadas e a conferência independente após a migração também foi aprovada.
+
+Não foram executados comandos de esvaziamento de tabelas, nem alterações de registros, funções, políticas RLS, contas ou código funcional. A revisão das concessões padrão futuras sob o papel de administração gerenciado pelo provedor requer avaliação separada, pois a conexão disponível não possui essa autoridade. A configuração padrão sob o papel de criação de tabelas utilizado na administração do projeto foi ajustada. Não divulgar aqui os objetos afetados, os detalhes das permissões anteriores, os comandos ou dados operacionais. O script da migração está registrado no histórico do banco; não foi publicado na main. Avaliar sua sincronização versionada em ambiente de acesso restrito, sem reaplicar a migração.
+
+**Estado:** correção específica aplicada e verificada por metadados em produção; teste funcional com perfis reais ainda pendente. Nova consulta ao diagnóstico de segurança manteve os três avisos e o informativo anteriores, que correspondem a outros itens da auditoria. Próxima etapa proposta: diagnosticar em leitura os fluxos de armazenamento de imagens, preparar plano de acesso restrito e compatibilidade, sem mudar a configuração antes de autorização específica.
+
+A branch principal permaneceu no commit oficial anteriormente registrado. Os workflows foram relidos e as duas branches continuam protegidas. Esta atualização é exclusivamente documental e sanitizada.
