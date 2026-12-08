@@ -31,7 +31,24 @@ function tipoDocumento(valor){
   const t=chave(valor);
   return !t?'BO (tipo não informado)':t==='BO'||t==='B.O.'?'BO':norm(valor);
 }
-function naturezas(o){return global.SieNaturezasEstatisticas.nomes(o).map(chave)}
+function naturezaConsolidadaCpc(nome){
+  const k=chave(nome);
+  // Complemento local: aliases de trânsito, sem agrupar delitos autônomos do CTB.
+  if(/^(?:ACIDENTE|SINISTRO)(?: DE TRANSITO)? (?:COM|SEM) VITIMAS?$/.test(k))return 'SINISTRO DE TRANSITO';
+  return k;
+}
+function naturezas(o){
+  return [...new Set(global.SieNaturezasEstatisticas.nomes(o).map(naturezaConsolidadaCpc).filter(Boolean))];
+}
+function unidadeComandante(o,unidades){
+  const sigla=(id,valor,nome)=>{
+    const u=(unidades||[]).find(x=>id&&String(x.id)===String(id));
+    return norm(valor)||norm(u?.sigla)||norm(nome)||norm(u?.nome);
+  };
+  const unidade=sigla(o.unidade_id,o.unidade_sigla,o.unidade_nome);
+  const sub=sigla(o.subunidade_operacional_id,o.subunidade_operacional_sigla,o.subunidade_operacional_nome);
+  return sub&&chave(sub)!==chave(unidade)?[unidade,sub].filter(Boolean).join(' / '):unidade||'Unidade não informada';
+}
 function hierarquiaIds(id,unidades){
   if(!id)return null;
   const ids=new Set(),fila=[String(id)];
@@ -145,9 +162,19 @@ function gerarGrupos(registros){
   registros.forEach(o=>{
     if(!uuid(o.id))return;
     const nome=norm(o.comandante);
-    if(!ni(nome))somar('Comandante · '+nome,o);
+    if(!ni(nome)){
+      const unidade=unidadeComandante(o,config?.unidades);
+      const indicador='Comandante · '+nome+' — '+unidade;
+      if(!map.has(indicador+'|'+o.id)){
+        somar(indicador,o);
+        map.get(indicador+'|'+o.id).unidade=unidade;
+      }
+    }
     somar('Documentos · '+tipoDocumento(o.tipo_registro),o);
-    naturezas(o).forEach(n=>somar('Naturezas · '+n,o));
+    naturezas(o).forEach(n=>{
+      const indicador='Naturezas · '+n;
+      if(!map.has(indicador+'|'+o.id))somar(indicador,o);
+    });
     if(!ni(o.territorio_bairro)||!ni(o.bairro))somar('Bairros · '+chave(o.territorio_bairro||o.bairro),o);
     const endereco=norm(o.endereco)||norm(o.endereco_formatado);
     if(!ni(endereco))somar('Logradouros · '+endereco,o);
