@@ -6,6 +6,7 @@
 (function(global){
   'use strict';
   let versao=0;
+  const trilhasIndicadores=new Map();
   const $=id=>document.getElementById(id);
   const numero=val=>Number(val||0).toLocaleString('pt-BR');
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -108,6 +109,29 @@
       'Conferir registros de origem <span class="cpcOrigemContagem">'+linhas.length+'</span>'+
       ' <span aria-hidden="true">↗</span></button>';
   }
+  function trilhaIndicador(rotulo,sigla,ocorrencias,tcos,extras,linhas){
+    const num=v=>Number(v)||0;
+    const o=(ocorrencias||[]).filter(x=>x.cavalaria_classe_registro!=='ATIVIDADE');
+    const porId=new Map((linhas||[]).map(x=>[x.origem_tabela+'|'+x.registro_id,x]));
+    const bo=(rows,medida)=>rows.map(x=>{
+      const l=porId.get('ocorrencias|'+x.id);
+      return l?{...l,quantidade:medida(x),unidade:'',indicadores:[rotulo]}:null;
+    }).filter(x=>x&&x.quantidade!==0);
+    if(rotulo==='Ocorrências')return bo(o,()=>1);
+    if(rotulo==='Conduções')return bo(o,x=>num(x.conducoes_operacionais));
+    if(rotulo==='Veículos recuperados')return bo(o,x=>num(x.veiculos_recuperados));
+    if(sigla==='CAVALARIA'){
+      const classes={
+        'Atividades documentadas':x=>x.cavalaria_classe_registro==='ATIVIDADE',
+        'BOs policiais classificados':x=>x.cavalaria_classe_registro==='OCORRENCIA',
+        'Policiamento montado':x=>x.cavalaria_classe_registro==='ATIVIDADE'&&x.cavalaria_tipo_atividade==='POLICIAMENTO_MONTADO',
+        'Visitas educativas escolares':x=>x.cavalaria_classe_registro==='ATIVIDADE'&&x.cavalaria_tipo_atividade==='VISITA_EDUCATIVA_ESCOLAR'
+      };
+      if(classes[rotulo])return bo((ocorrencias||[]).filter(classes[rotulo]),()=>1);
+    }
+    const contagem=new Set(['TCOs','Abordagens','Relatórios de serviço','Entradas de PM no hospital','Serviços sem alteração','Autos de infração','Autos com remoção']);
+    return (linhas||[]).filter(x=>(x.indicadores||[]).includes(rotulo)).map(x=>({...x,quantidade:contagem.has(rotulo)?1:x.quantidade,unidade:contagem.has(rotulo)?'':x.unidade,indicadores:[rotulo]})).filter(x=>num(x.quantidade)!==0);
+  }
   function renderizarPainel(unidades,home,extras,unidadeSelecionada,inicio,fim){
     const destino=$('cpcIndicadoresEspecificos');
     if(!destino)return;
@@ -125,6 +149,7 @@
       ? (String(selecionada.id)===String(bope?.id)?[selecionada,...subunidadesBope]:[selecionada])
       : principais.flatMap(u=>String(u.id)===String(bope?.id)?[u,...subunidadesBope]:[u]);
     const occ=home?.ocorrencias||[],tcos=home?.tcos||[];
+    trilhasIndicadores.clear();
     if(!visiveis.length){destino.innerHTML='<p class="empty">Nenhuma unidade disponível para este filtro.</p>';return}
     destino.innerHTML=visiveis.map(u=>{
       const ids=idsDescendentes(u.id,unidades),filtrar=rows=>(rows||[]).filter(x=>ids.has(String(x.unidade_id||''))||ids.has(String(x.subunidade_operacional_id||'')));
@@ -141,6 +166,7 @@
       const cards=global.EstatisticaIndicadores.cards(sigla,linhasOcorrencias,linhasTcos,extra);
       const err=extra.status==='erro'&&['CIPA','CIPG','GIRO','CAVALARIA','CIPTUR'].includes(sigla);
       const linhas=global.CpcRastreabilidade.registros(sigla,linhasOcorrencias,linhasTcos,extra.status==='ok'?extra.data:null);
+      for(const k of cards)trilhasIndicadores.set(sigla+'|'+k.rotulo,{valor:k.valor,linhas:trilhaIndicador(k.rotulo,sigla,linhasOcorrencias,linhasTcos,extra.data,linhas)});
       const subBope=String(u.parent_id||'')===String(bope?.id)&&String(u.tipo||'').toUpperCase()==='SUBUNIDADE';
       return '<article class="cpcSpecialCard"><h3>'+esc((subBope?'BOPE / ':'')+nome(sigla))+'</h3><p>'+esc(u.nome||'')+(subBope?' · Subunidade operacional':'')+'</p><div class="cpcSpecialValues">'+
         cards.map(k=>'<button type="button" class="cpcIndicadorAbrir" data-abrir-indicador="'+esc(k.rotulo)+'" data-unidade-indicador="'+esc(sigla)+'" title="'+esc((k.fonte||'')+' · Abrir registros relacionados, somente leitura')+'" aria-label="Conferir registros relacionados a '+esc(k.rotulo)+' de '+esc(nome(sigla))+'"'+(k.valor==null?' disabled':'')+'><strong>'+esc(global.EstatisticaIndicadores.formatar(k))+'</strong><span>'+esc(k.rotulo)+'</span></button>').join('')+
@@ -149,7 +175,12 @@
         renderizarTrilha(sigla,linhas,inicio,fim,err)+'</article>';
     }).join('');
     destino.querySelectorAll('[data-abrir-indicador]').forEach(botao=>{
-      botao.addEventListener('click',()=>global.CpcDetalhamentoOrigem.abrir(botao.dataset.unidadeIndicador,botao.dataset.abrirIndicador));
+      botao.addEventListener('click',()=>{
+        const sigla=botao.dataset.unidadeIndicador,rotulo=botao.dataset.abrirIndicador;
+        const trilha=trilhasIndicadores.get(sigla+'|'+rotulo);
+        if(trilha&&global.CpcIndicadoresOrigem)global.CpcIndicadoresOrigem.abrir({titulo:rotulo+' · '+nome(sigla),linhas:trilha.linhas},trilha.valor);
+        else global.CpcDetalhamentoOrigem.abrir(sigla,rotulo);
+      });
     });
     destino.querySelectorAll('[data-abrir-origem]').forEach(botao=>{
       botao.addEventListener('click',()=>global.CpcDetalhamentoOrigem.abrir(botao.dataset.abrirOrigem));
@@ -204,5 +235,5 @@
     renderizarPainel(unidades,home.data,extras,args.p_unidade_id,args.data_inicio,args.data_fim);
     if(nota)nota.textContent='Período: '+args.data_inicio+' a '+args.data_fim+'. Valores de serviços, abordagens e fiscalizações utilizam suas próprias datas e fontes, sem serem somados às ocorrências. Filtros de natureza, turno, companhia e área das ocorrências não se aplicam automaticamente aos registros especializados.';
   }
-  global.CpcIndicadoresDashboard=Object.freeze({carregar,serieEspecializada,renderizarPainel});
+  global.CpcIndicadoresDashboard=Object.freeze({carregar,serieEspecializada,renderizarPainel,trilhaIndicador});
 })(window);
