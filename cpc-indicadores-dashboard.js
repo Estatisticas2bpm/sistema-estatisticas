@@ -92,14 +92,21 @@
     }
     return {rotulo:spec.rotulo,agrupamento:porMes?'mês':'dia',series};
   }
-  function desenharSerie(serie){
+  function desenharSerie(serie,sigla,linhas){
+    const fontes={CIPA:'cipa_fauna',CIPG:'cipg_servicos_guarda',GIRO:'giro_abordagens',CAVALARIA:'cavalaria_servicos_produtividade',CIPTUR:'ciptur_autos_infracao'};
+    const registros=(linhas||[]).filter(x=>x.origem_tabela===fontes[sigla]);
     if(!serie)return '';
     const max=Math.max(1,...serie.series.map(p=>p.valor));
     const total=serie.series.reduce((a,p)=>a+p.valor,0);
     return '<div class="cpcMiniSerie"><strong>'+esc(serie.rotulo)+' — evolução por '+serie.agrupamento+'</strong>'+
-      '<div class="cpcMiniBars" role="img" aria-label="'+esc(serie.rotulo+': '+total+' no período')+'">'+
-      serie.series.map((p,i)=>'<span style="height:'+Math.max(4,Math.round(p.valor/max*100))+'%" title="'+esc(p.data+' · '+numero(p.valor))+'"></span>').join('')+
-      '</div><small>'+numero(total)+' no período · barras demonstram distribuição, não comparação entre unidades</small></div>';
+      '<div class="cpcMiniBars" role="group" aria-label="'+esc(serie.rotulo+': '+total+' no período')+'">'+
+      serie.series.map((p,i)=>{
+        const k=sigla+'|SERIE|'+p.data,rotulo=serie.rotulo+' · '+p.data;
+        const rows=registros.filter(x=>String(x.data).startsWith(p.data)).map(x=>({...x,quantidade:sigla==='CIPA'?x.quantidade:1,unidade:sigla==='CIPA'?x.unidade:'',indicadores:[rotulo]})).filter(x=>Number(x.quantidade)!==0);
+        trilhasIndicadores.set(k,{valor:p.valor,linhas:rows,titulo:rotulo});
+        return '<button type="button" class="cpcMiniBar" data-abrir-serie="'+esc(k)+'" style="height:'+Math.max(4,Math.round(p.valor/max*100))+'%" title="'+esc(p.data+' · '+numero(p.valor))+'" aria-label="'+esc('Consultar '+rotulo+': '+numero(p.valor))+'"></button>';
+      }).join('')+
+      '</div><small>'+numero(total)+' no período · clique na barra para consultar sua origem</small></div>';
   }
   // O registro completo fica disponível em um painel separado, não dentro do cartão.
   function renderizarTrilha(sigla,linhas,inicio,fim,parcial){
@@ -170,7 +177,7 @@
       const subBope=String(u.parent_id||'')===String(bope?.id)&&String(u.tipo||'').toUpperCase()==='SUBUNIDADE';
       return '<article class="cpcSpecialCard"><h3>'+esc((subBope?'BOPE / ':'')+nome(sigla))+'</h3><p>'+esc(u.nome||'')+(subBope?' · Subunidade operacional':'')+'</p><div class="cpcSpecialValues">'+
         cards.map(k=>'<button type="button" class="cpcIndicadorAbrir" data-abrir-indicador="'+esc(k.rotulo)+'" data-unidade-indicador="'+esc(sigla)+'" title="'+esc((k.fonte||'')+' · Abrir registros relacionados, somente leitura')+'" aria-label="Conferir registros relacionados a '+esc(k.rotulo)+' de '+esc(nome(sigla))+'"'+(k.valor==null?' disabled':'')+'><strong>'+esc(global.EstatisticaIndicadores.formatar(k))+'</strong><span>'+esc(k.rotulo)+'</span></button>').join('')+
-        '</div>'+desenharSerie(serieEspecializada(sigla,extra,inicio,fim))+
+        '</div>'+desenharSerie(serieEspecializada(sigla,extra,inicio,fim),sigla,linhas)+
         (err?'<small class="cpcSpecialWarning">Dados especializados indisponíveis. Consulte a unidade/permissões.</small>':'')+
         renderizarTrilha(sigla,linhas,inicio,fim,err)+'</article>';
     }).join('');
@@ -180,6 +187,12 @@
         const trilha=trilhasIndicadores.get(sigla+'|'+rotulo);
         if(trilha&&global.CpcIndicadoresOrigem)global.CpcIndicadoresOrigem.abrir({titulo:rotulo+' · '+nome(sigla),linhas:trilha.linhas},trilha.valor);
         else global.CpcDetalhamentoOrigem.abrir(sigla,rotulo);
+      });
+    });
+    destino.querySelectorAll('[data-abrir-serie]').forEach(botao=>{
+      botao.addEventListener('click',()=>{
+        const trilha=trilhasIndicadores.get(botao.dataset.abrirSerie);
+        if(trilha)global.CpcIndicadoresOrigem?.abrir({titulo:trilha.titulo,linhas:trilha.linhas},trilha.valor);
       });
     });
     destino.querySelectorAll('[data-abrir-origem]').forEach(botao=>{
