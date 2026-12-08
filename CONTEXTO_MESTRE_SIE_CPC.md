@@ -317,3 +317,34 @@ O plano da **IA** tem nove etapas próprias; o último checkpoint de conversa re
 9. Na falta de evidência, registrar a lacuna e propor a consulta de leitura seguinte; nunca preencher inventário com suposições.
 
 **Resumo e decisão confirmada em 07/12/2026:** o Contexto Mestre é oficial e permanente **na branch documental**, sem integração à `main`. A conexão oficial tem acesso administrativo, porém a proteção específica contra alterações indevidas não foi atestada. A atualização aqui é exclusivamente documental, sem dados pessoais, segredos, operações no banco de produção, merge nem deploy.
+
+## 18. Retomada e regularização — 08/12/2026
+
+**Versão documental:** checkpoint de regularização 2026-12-08.2. Registro incremental que complementa e, quanto aos estados abaixo, supera as fotografias anteriores; preservar o histórico.
+
+### Entregas verificadas desde a última retomada
+
+| Entrega | Evidência | Estado |
+| --- | --- | --- |
+| Coordenadas no cadastro e na edição | `8d7159178f3f21cccc70128e36527d7226b90a76`; [Pages 47910222691](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/47910222691) | Publicada; teste do responsável aprovado em 08/12/2026. |
+| Consolidação de naturezas na análise detalhada e unidade operacional no ranking de comandantes | [PR #156](https://github.com/Estatisticas2bpm/sistema-estatisticas/pull/156), `b07c668193cf6ef4e949d34000553b11648c972a`; [Pages 48119395179](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/48119395179) | Publicada; exibição de unidade conferida visualmente. Conferência estatística integral de naturezas permanece pendente. Unidade registrada na ocorrência não equivale a lotação funcional. |
+| Rastreabilidade de indicadores, listas de origem e consulta de documentos em leitura | [PR #157](https://github.com/Estatisticas2bpm/sistema-estatisticas/pull/157), `5a33d88c3be1f7e6a4b43ba9e7a2bf91c96dea08`; [Pages 48127484951](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/48127484951) | Publicada; teste e aprovação do responsável em 08/12/2026. Aceite específico do fluxo testado, não de toda a reconciliação ou de todos os perfis. |
+| Carregamento automático da análise detalhada após aplicação dos filtros | [PR #158](https://github.com/Estatisticas2bpm/sistema-estatisticas/pull/158), `9d7d21bcd5810c001ee70cff7a273e1caecedcd7`; [Pages 48133623030](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/48133623030) | Publicada; testes específicos aprovados. Aceite real e desempenho anual ainda não confirmados. |
+| Regularização de dois testes de contrato antigos | [PR #159](https://github.com/Estatisticas2bpm/sistema-estatisticas/pull/159), `30b1fe534c05ef475e1318e7a35a71cce8e99380`; [CI 48136899207](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/48136899207) | Aprovada integralmente na branch de desenvolvimento (zero falhas). PR Draft, ainda não integrado. A CI da main anterior permanece com duas falhas de contrato. |
+
+A revisão dos testes preservou as verificações existentes e acrescentou cenários sintéticos de perfis, classificação e preservação das naturezas originais. Não alterou código funcional, regras de acesso ou dados. A equivalência entre as regras estatísticas do JavaScript e do SQL continua sendo objeto de revisão separada; não reclassificar registros sem critério aprovado.
+
+### Governança documental e proteção de branches
+
+Em 08/12/2026, após orientação ao responsável e sua confirmação de configuração, a consulta ao GitHub retornou `protected: true` para a main e para a branch documental. Na main, o status obrigatório é `validar`, com nível de aplicação retornado como `everyone`; na branch documental não há status obrigatório. O PR #159 apresenta validação aprovada e estado mesclável, sem integração realizada nesta consulta.
+
+O repositório permanece público. Não registrar informação institucional sensível, credenciais, dados pessoais ou policiais nesta documentação. A escrita documental fica restrita a metadados de desenvolvimento e decisões sanitizadas. A leitura dos detalhes completos das regras retornou HTTP 403; portanto, não se atestam independentemente todas as opções de bloqueio de exclusão, force-push, bypass ou exigência de PR. A proteção ativa foi confirmada; a revisão de colaboradores e dos detalhes administrativos permanece recomendada. Não alterar visibilidade ou hospedagem sem avaliação de impacto e autorização.
+
+Os workflows nas duas branches foram relidos: o único arquivo encontrado é `.github/workflows/ci.yml`, restrito a push na main, PR para main e execução manual. Não há PR aberto da branch documental para main nem histórico de execução de Actions nessa branch antes desta atualização. As publicações observadas foram da main; não há evidência de gatilho documental de deploy. A configuração administrativa de Pages não está disponível para confirmação integral pelo conector. Manter a separação permanente e conferir efeitos após cada commit.
+
+### Progresso e pendências
+
+O plano de refinamento existente registra 121 de 175 itens marcados como concluídos (69,1% por contagem simples). É um indicador histórico do documento, não um percentual atualizado de entrega global; exige reconciliação com mudanças e aceites posteriores. A IA permanece em desenvolvimento separado, PR #152 sem merge e com homologação parcial, sem autorização de ativação paga.
+
+Prioridades: concluir a integração autorizada do PR #159 e verificar CI da main; confirmar o aceite da carga automática; revisar equivalência dos contratos estatísticos e a homologação institucional por unidade/perfil; revisar os avisos de segurança e controles administrativos; atualizar o inventário de progresso e retomar a IA em ambiente isolado. Nenhuma alteração funcional, migração, merge ou publicação é autorizada apenas por este registro documental.
+
