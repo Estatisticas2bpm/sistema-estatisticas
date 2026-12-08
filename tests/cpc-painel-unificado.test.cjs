@@ -11,9 +11,11 @@ for(const id of ['cpcAnaliseIntegrada','cpcAnaliseCarregar','cpcAnaliseStatus','
   'cpcAnaliseLogradouros','cpcAnaliseMatrizCabecalho','cpcAnaliseMatrizTurnos','cpcAnaliseGraficoDias'])assert.match(html,new RegExp('id="'+id+'"'),id);
 assert.match(html,/Painel Estatístico Integrado do CPC/);
 assert.match(html,/<main>\s*<section class="panel">/,'filtros continuam visíveis durante o carregamento');
-assert.match(html,/cpc-analise-integrada\.js\?v=20261208-rastreabilidade2/);
+assert.match(html,/cpc-analise-integrada\.js\?v=20261208-automatica1/);
 assert.match(html,/CpcAnaliseIntegrada\?\.configurar\(db,args,hierarquiaUnidades,r\.data\.resumo\?\.total_ocorrencias,catalogoTerritorial\)/);
 assert.match(html,/CpcAnaliseIntegrada\?\.resetar\(\)/);
+assert.match(html,/CpcAnaliseIntegrada\?\.carregar\(\)/);
+assert.match(html,/id="cpcAnaliseRecuperacao" hidden/);
 assert.doesNotMatch(html,/<a href="dashboard\.html">/,'CPC não aponta para dashboard duplicado');
 assert.match(home,/var antigo=nav\.querySelector\('a\[href\^="dashboard\.html"\]'\);if\(antigo\)antigo\.style\.display="none"/);
 assert.match(home,/Painel Estatístico Integrado CPC/);
@@ -93,6 +95,6 @@ assert.equal(ano.fim,'2025-10-14');
 let calls=0;
 a.configurar({rpc(){calls++;return Promise.resolve({data:[],error:null})}},
   {data_inicio:'2026-10-01',data_fim:'2026-10-14',p_unidade_id:unidadeA},hierarquia,1);
-assert.equal(calls,0,'carregamento aprofundado é sob demanda');
+assert.equal(calls,0,'configuração não dispara consultas duplicadas; o painel inicia a análise');
 assert.equal(element('cpcAnaliseConteudo').hidden,true);
-console.log('PASS: painel CPC unificado, filtro hierárquico, perfis agregados, bens, apreensões, períodos e consulta lazy sem escrita.');
+console.log('PASS: painel CPC unificado, filtro hierárquico, perfis agregados, bens, apreensões, períodos e consulta sem escrita.');
