@@ -125,7 +125,6 @@
       ? (String(selecionada.id)===String(bope?.id)?[selecionada,...subunidadesBope]:[selecionada])
       : principais.flatMap(u=>String(u.id)===String(bope?.id)?[u,...subunidadesBope]:[u]);
     const occ=home?.ocorrencias||[],tcos=home?.tcos||[];
-    global.CpcDetalhamentoOrigem.reiniciar();
     if(!visiveis.length){destino.innerHTML='<p class="empty">Nenhuma unidade disponível para este filtro.</p>';return}
     destino.innerHTML=visiveis.map(u=>{
       const ids=idsDescendentes(u.id,unidades),filtrar=rows=>(rows||[]).filter(x=>ids.has(String(x.unidade_id||''))||ids.has(String(x.subunidade_operacional_id||'')));
