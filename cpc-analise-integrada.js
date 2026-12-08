@@ -311,20 +311,21 @@ function render(registros,escopo,esperado){
   $('cpcAnaliseConteudo').hidden=false;
 }
 function resetar(){
-  ++versao;carregou=false;linhas=[];grupos=[];indicadores=[];
+  ++versao;config=null;carregou=false;linhas=[];grupos=[];indicadores=[];
   if(graficoDias){graficoDias.destroy();graficoDias=null}
   const conteudo=$('cpcAnaliseConteudo'),status=$('cpcAnaliseStatus'),botao=$('cpcAnaliseCarregar');
   comparando=false;
   if($('cpcAnaliseComparacao'))$('cpcAnaliseComparacao').hidden=true;
   if($('cpcAnaliseComparar')){$('cpcAnaliseComparar').disabled=false;$('cpcAnaliseComparar').textContent='Comparar períodos'}
   if(conteudo)conteudo.hidden=true;
-  if(status)status.textContent='Aplique os filtros e clique em “Carregar análise detalhada”.';
-  if(botao){botao.disabled=false;botao.textContent='Carregar análise detalhada'}
+  if(status)status.textContent='A análise detalhada será carregada automaticamente ao aplicar os filtros.';
+  if($('cpcAnaliseRecuperacao'))$('cpcAnaliseRecuperacao').hidden=true;
+  if(botao){botao.disabled=true;botao.textContent='Tentar novamente'}
   const a=$('cpcAnaliseConferencia');if(a)a.hidden=true;
 }
 function configurar(cliente,args,unidades,esperado,territorio){
-  db=cliente;config={args:{...args},unidades:[...(unidades||[])],territorio:territorio||{},esperado:Number.isFinite(Number(esperado))?Number(esperado):null};
   resetar();
+  db=cliente;config={args:{...args},unidades:[...(unidades||[])],territorio:territorio||{},esperado:Number.isFinite(Number(esperado))?Number(esperado):null};
 }
 async function carregar(){
   if(!db||!config)return;
@@ -332,6 +333,9 @@ async function carregar(){
   if(!global.CpcDocumentoLeitura?.autorizado()){
     $('cpcAnaliseStatus').textContent='A análise detalhada exige acesso autenticado ao CPC, somente leitura.';return;
   }
+  carregou=false;
+  $('cpcAnaliseConteudo').hidden=true;
+  if($('cpcAnaliseRecuperacao'))$('cpcAnaliseRecuperacao').hidden=true;
   botao.disabled=true;botao.textContent='Consultando...';
   $('cpcAnaliseStatus').textContent='Buscando ocorrências autorizadas para análise. Isso pode levar mais tempo em períodos anuais.';
   try{
@@ -349,8 +353,9 @@ async function carregar(){
     console.error('Análise integrada CPC indisponível:',e);
     $('cpcAnaliseStatus').textContent='Não foi possível carregar a análise detalhada: '+(e?.message||'falha de consulta')+'. Os resultados anteriores foram ocultados.';
     $('cpcAnaliseConteudo').hidden=true;
+    if($('cpcAnaliseRecuperacao'))$('cpcAnaliseRecuperacao').hidden=false;
   }finally{
-    if(v===versao){botao.disabled=false;botao.textContent='Recarregar análise detalhada'}
+    if(v===versao){botao.disabled=carregou;botao.textContent='Tentar novamente'}
   }
 }
 function periodoAnterior(a,tipo){
@@ -406,8 +411,7 @@ async function comparar(){
     $('cpcAnaliseComparacao').hidden=true;
     $('cpcAnaliseStatus').textContent='Não foi possível comparar os períodos: '+(e?.message||'falha de consulta');
   }finally{
-    comparando=false;
-    if(v===versao){btn.disabled=false;btn.textContent='Comparar períodos'}
+    if(v===versao){comparando=false;btn.disabled=false;btn.textContent='Comparar períodos'}
   }
 }
 function iniciar(){
