@@ -148,7 +148,7 @@ main{width:min(1440px,96%);margin:-31px auto 45px}.panel{background:#fff;border:
 
 </style>
 <script src="naturezas-estatisticas.js?v=20261125-consolidacao1"></script><script src="auth-config.js"></script>
-<script src="auth-guard.js"></script><script src="estatistica-indicadores.js?v=20261012-1"></script><script src="cipa-home.js?v=20261012-rastreabilidade3"></script><script src="cipg-home.js?v=20261012-rastreabilidade3"></script><script src="cpc-rastreabilidade.js?v=20261014-documento1"></script><script src="cpc-detalhamento-origem.js?v=20261208-origem3"></script><script src="cpc-documento-leitura.js?v=20261014-documento2"></script><script src="cpc-indicadores-dashboard.js?v=20261013-indicadores1"></script><script src="cpc-analise-integrada.js?v=20261208-naturezas-unidades1"></script><script src="indicadores-origem-envolvimento.js?v=20261106-1"></script>
+<script src="auth-guard.js"></script><script src="estatistica-indicadores.js?v=20261012-1"></script><script src="cipa-home.js?v=20261012-rastreabilidade3"></script><script src="cipg-home.js?v=20261012-rastreabilidade3"></script><script src="cpc-rastreabilidade.js?v=20261014-documento1"></script><script src="cpc-detalhamento-origem.js?v=20261208-origem3"></script><script src="cpc-documento-leitura.js?v=20261014-documento2"></script><script src="cpc-indicadores-dashboard.js?v=20261013-indicadores1"></script><script src="cpc-analise-integrada.js?v=20261208-rastreabilidade2"></script><script src="cpc-indicadores-origem.js?v=20261208-1"></script><script src="indicadores-origem-envolvimento.js?v=20261106-1"></script>
 </head>
 <body>
 <div id="loading" class="loading">Carregando central executiva do CPC...</div>
@@ -415,6 +415,10 @@ main{width:min(1440px,96%);margin:-31px auto 45px}.panel{background:#fff;border:
 const cfg=window.SISTEMA_AUTH_CONFIG;
 const db=supabase.createClient(cfg.supabaseUrl,cfg.publishableKey);
 window.CpcDocumentoLeitura.configurar(db);
+window.CpcIndicadoresOrigem.iniciar();
+const origemIndicador=window.CpcIndicadoresOrigem;
+const valorOrigem=(valor,spec)=>origemIndicador.botao(valor,spec);
+const vincularOrigem=(id,valor,spec)=>origemIndicador.vincular(id,valor,spec);
 window.CpcAnaliseIntegrada.iniciar();
 const $=id=>document.getElementById(id);
 let charts={},unidadesCarregadas=false,catalogoTerritorial=null,abordagensGiroCpc=[],servicosCavalariaCpc=null,atividadesDocumentadasCpc=null,hierarquiaUnidades=[];
@@ -443,9 +447,9 @@ function agruparSerie(raw){const m=new Map();(raw||[]).forEach(x=>{const gid=gru
 function somarListasPorCampo(listas,campo){const m=new Map();listas.flat().forEach(x=>{const k=x[campo];if(k!=null)m.set(k,(m.get(k)||0)+n(x.total))});return [...m].map(([k,total])=>({[campo]:k,total})).sort((a,b)=>b.total-a.total).slice(0,10)}
 function combinarPaineis(lista){const validos=lista.filter(Boolean);if(!validos.length)return null;const base={...validos[0]};base.resumo={};['total_ocorrencias','conducoes','prisoes','tcos','veiculos_recuperados','ocorrencias_armas','ocorrencias_drogas'].forEach(k=>base.resumo[k]=validos.reduce((s,d)=>s+n(d.resumo?.[k]),0));base.unidades=validos.flatMap(d=>d.unidades||[]);base.top_naturezas=validos.flatMap(d=>d.top_naturezas||[]);base.top_naturezas_geral=somarListasPorCampo(validos.map(d=>d.top_naturezas_geral||[]),'natureza');base.top_bairros=somarListasPorCampo(validos.map(d=>d.top_bairros||[]),'bairro');base.serie_diaria=validos.flatMap(d=>d.serie_diaria||[]);base.territorio={aisc:somarListasPorCampo(validos.map(d=>d.territorio?.aisc||[]),'codigo'),sisc:somarListasPorCampo(validos.map(d=>d.territorio?.sisc||[]),'codigo'),setores:somarListasPorCampo(validos.map(d=>d.territorio?.setores||[]),'codigo')};base.unidades_disponiveis=hierarquiaUnidades.filter(u=>String(u.sigla).toUpperCase()!=='CPC');return base}
 async function consultarPainelCpc(args){const alvo=args.p_unidade_id?unidadeH(args.p_unidade_id):null;if(!alvo?.agrega_descendentes)return db.rpc('obter_painel_cpc_territorial',args);const ids=idsDescH(alvo.id),rs=await Promise.all(ids.map(id=>db.rpc('obter_painel_cpc_territorial',{...args,p_unidade_id:id})));const erro=rs.find(r=>r.error);if(erro)return erro;return{data:combinarPaineis(rs.map(r=>r.data)),error:null}}
-function renderTabelaUnidades(grupos){const tb=$('tbodyUnidades');if(!grupos.length){tb.innerHTML='<tr><td colspan="8">Nenhuma unidade encontrada para o filtro selecionado.</td></tr>';return}tb.innerHTML=grupos.map(x=>{const tem=(x.filhas||[]).length,linha='<tr><td><span class="unit">'+(tem?'<button type="button" data-expand-unit="'+esc(x.unidade_id)+'" style="border:0;background:transparent;cursor:pointer;font-weight:900;padding:0 5px 0 0">▸</button>':'')+esc(sigla(x.sigla))+'</span><span class="sub">'+esc(x.nome)+(tem?' · consolidado':'')+'</span></td><td>'+n(x.total_ocorrencias)+'</td><td>'+n(x.conducoes)+'</td><td>'+n(x.prisoes)+'</td><td>'+n(x.tcos)+'</td><td>'+n(x.veiculos_recuperados)+'</td><td>'+n(x.ocorrencias_armas)+'</td><td>'+n(x.ocorrencias_drogas)+'</td></tr>',filhas=(x.filhas||[]).map(f=>'<tr data-child-of="'+esc(x.unidade_id)+'" hidden style="background:#f8fafc"><td style="padding-left:34px"><span class="unit">↳ '+esc(sigla(f.sigla))+'</span><span class="sub">'+esc(f.nome)+'</span></td><td>'+n(f.total_ocorrencias)+'</td><td>'+n(f.conducoes)+'</td><td>'+n(f.prisoes)+'</td><td>'+n(f.tcos)+'</td><td>'+n(f.veiculos_recuperados)+'</td><td>'+n(f.ocorrencias_armas)+'</td><td>'+n(f.ocorrencias_drogas)+'</td></tr>').join('');return linha+filhas}).join('');tb.querySelectorAll('[data-expand-unit]').forEach(b=>b.onclick=()=>{const id=b.dataset.expandUnit,rows=tb.querySelectorAll('[data-child-of="'+id+'"]'),abrir=[...rows].some(r=>r.hidden);rows.forEach(r=>r.hidden=!abrir);b.textContent=abrir?'▾':'▸'})}
+function renderTabelaUnidades(grupos){const tb=$('tbodyUnidades');if(!grupos.length){tb.innerHTML='<tr><td colspan="8">Nenhuma unidade encontrada para o filtro selecionado.</td></tr>';return}tb.innerHTML=grupos.map(x=>{const tem=(x.filhas||[]).length,linha='<tr><td><span class="unit">'+(tem?'<button type="button" data-expand-unit="'+esc(x.unidade_id)+'" style="border:0;background:transparent;cursor:pointer;font-weight:900;padding:0 5px 0 0">▸</button>':'')+esc(sigla(x.sigla))+'</span><span class="sub">'+esc(x.nome)+(tem?' · consolidado':'')+'</span></td><td>'+valorOrigem(n(x.total_ocorrencias),{medida:'total_ocorrencias',unidade:x.unidade_id})+'</td><td>'+valorOrigem(n(x.conducoes),{medida:'conducoes',unidade:x.unidade_id})+'</td><td>'+valorOrigem(n(x.prisoes),{medida:'prisoes',unidade:x.unidade_id})+'</td><td>'+valorOrigem(n(x.tcos),{medida:'tcos',unidade:x.unidade_id})+'</td><td>'+valorOrigem(n(x.veiculos_recuperados),{medida:'veiculos_recuperados',unidade:x.unidade_id})+'</td><td>'+valorOrigem(n(x.ocorrencias_armas),{medida:'ocorrencias_armas',unidade:x.unidade_id})+'</td><td>'+valorOrigem(n(x.ocorrencias_drogas),{medida:'ocorrencias_drogas',unidade:x.unidade_id})+'</td></tr>',filhas=(x.filhas||[]).map(f=>'<tr data-child-of="'+esc(x.unidade_id)+'" hidden style="background:#f8fafc"><td style="padding-left:34px"><span class="unit">↳ '+esc(sigla(f.sigla))+'</span><span class="sub">'+esc(f.nome)+'</span></td><td>'+valorOrigem(n(f.total_ocorrencias),{medida:'total_ocorrencias',unidade:f.unidade_id})+'</td><td>'+valorOrigem(n(f.conducoes),{medida:'conducoes',unidade:f.unidade_id})+'</td><td>'+valorOrigem(n(f.prisoes),{medida:'prisoes',unidade:f.unidade_id})+'</td><td>'+valorOrigem(n(f.tcos),{medida:'tcos',unidade:f.unidade_id})+'</td><td>'+valorOrigem(n(f.veiculos_recuperados),{medida:'veiculos_recuperados',unidade:f.unidade_id})+'</td><td>'+valorOrigem(n(f.ocorrencias_armas),{medida:'ocorrencias_armas',unidade:f.unidade_id})+'</td><td>'+valorOrigem(n(f.ocorrencias_drogas),{medida:'ocorrencias_drogas',unidade:f.unidade_id})+'</td></tr>').join('');return linha+filhas}).join('');tb.querySelectorAll('[data-expand-unit]').forEach(b=>b.onclick=()=>{const id=b.dataset.expandUnit,rows=tb.querySelectorAll('[data-child-of="'+id+'"]'),abrir=[...rows].some(r=>r.hidden);rows.forEach(r=>r.hidden=!abrir);b.textContent=abrir?'▾':'▸'})}
 function chart(id,type,labels,datasets,options={}){if(charts[id])charts[id].destroy();charts[id]=new Chart($(id),{type,data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},...options}})}
-function rankList(id,itens,campoNome){const el=$(id),a=itens||[];el.innerHTML=a.length?a.map((x,i)=>'<div class="rankRow"><span class="rankPos">'+(i+1)+'º</span><span class="rankName" title="'+esc(x[campoNome])+'">'+esc(x[campoNome])+'</span><span class="rankValue">'+n(x.total)+'</span></div>').join(''):'<div class="empty">Sem dados para o filtro selecionado.</div>'}
+function rankList(id,itens,campoNome){const el=$(id),a=itens||[],territorio={territorioAisc:'aisc',territorioSisc:'sisc',territorioSetores:'setor'}[id];el.innerHTML=a.length?a.map((x,i)=>{const nome=x[campoNome],spec=territorio?{territorio,codigo:nome,titulo:territorio.toUpperCase()+' · '+nome}:campoNome==='natureza'?{natureza:nome,titulo:'Natureza · '+nome}:{bairro:nome,titulo:'Bairro · '+nome};return '<div class="rankRow"><span class="rankPos">'+(i+1)+'º</span><span class="rankName" title="'+esc(nome)+'">'+esc(nome)+'</span><span class="rankValue">'+valorOrigem(n(x.total),spec)+'</span></div>'}).join(''):'<div class="empty">Sem dados para o filtro selecionado.</div>'}
 function popularTerritorio(){
   if(!catalogoTerritorial)return;
   const sugestoes=$('cpcBairrosSugestoes');
@@ -606,7 +610,11 @@ function renderAtividadesDocumentadasCpc(){
     ['kOperacoesDocumentadas',dados.operacoes,'kOperacoesFonte'],
     ['kApresentacoesDocumentadas',dados.apresentacoes,'kApresentacoesFonte']
   ]){
-    $(key).textContent=numero===null?'N/D':String(numero);
+    const tipo=key==='kOperacoesDocumentadas'?'OPERACAO':'APRESENTACAO';
+    const titulo=tipo==='OPERACAO'?'Operações documentadas':'Apresentações documentadas';
+    const registros=(filtrarAtividadesCpc(atividadesDocumentadasCpc,$('unidade').value)||[]).filter(x=>x.situacao==='VALIDADO'&&x.tipo===tipo);
+    const unicos=[...new Map(registros.map(x=>[String(x.id),x])).values()];
+    vincularOrigem(key,numero===null?'N/D':numero,{titulo,linhas:unicos.map(x=>origemIndicador.linhaFonte(x,'cpc_atividades_documentadas',titulo))});
     $(origem).textContent=dados.origemIndisponivel
       ?'Fonte não disponível — consulte permissões e conexão'
       :numero===null?'Nenhuma atividade validada; N/D não equivale a zero'
@@ -631,23 +639,28 @@ function renderAbordagensGiroCpc(){
   $('cpcGiroPe').textContent=lista.filter(x=>x.tipo_abordagem==='A_PE').length;
   $('cpcGiroMoto').textContent=lista.filter(x=>x.tipo_abordagem==='MOTO').length;
   $('cpcGiroVeiculo').textContent=lista.filter(x=>x.tipo_abordagem==='VEICULO').length;
+  const giroLinhas=(rows,pessoas)=>rows.filter(x=>!pessoas||n(x.quantidade_pessoas)>0).map(x=>origemIndicador.linhaFonte(x,'giro_abordagens','GIRO',pessoas?n(x.quantidade_pessoas):1));
+  for(const [id,valor,rows,pessoas] of [['kGiroAbordagens',resumo.dispGiro?resumo.abordagensGiro:'N/D',lista,false],['cpcGiroAbordagens',lista.length,lista,false],['cpcGiroPessoas',resumo.pessoasGiro,lista,true],['cpcGiroPe',lista.filter(x=>x.tipo_abordagem==='A_PE').length,lista.filter(x=>x.tipo_abordagem==='A_PE'),false],['cpcGiroMoto',lista.filter(x=>x.tipo_abordagem==='MOTO').length,lista.filter(x=>x.tipo_abordagem==='MOTO'),false],['cpcGiroVeiculo',lista.filter(x=>x.tipo_abordagem==='VEICULO').length,lista.filter(x=>x.tipo_abordagem==='VEICULO'),false]])
+    vincularOrigem(id,valor,{titulo:pessoas?'GIRO · Pessoas abordadas':'GIRO · Abordagens',linhas:giroLinhas(rows,pessoas)});
+  vincularOrigem('kGiroPessoas',resumo.pessoas===null?'N/D':resumo.pessoas,{titulo:'Pessoas abordadas — fontes disponíveis',linhas:giroLinhas(lista,true).concat(resumo.cavFiltrados.filter(x=>n(x.abordagens_pessoas)>0).map(x=>origemIndicador.linhaFonte(x,'cavalaria_servicos_produtividade','Cavalaria',n(x.abordagens_pessoas))))});
   const dias={};lista.forEach(x=>{const d=window.CpcRastreabilidade.localGiro(x.registrado_em).slice(0,10);if(d)dias[d]=(dias[d]||0)+1});
   const itens=Object.entries(dias).sort((a,b)=>a[0].localeCompare(b[0]));
-  chart('chartCpcGiroAbordagens','line',itens.map(x=>br(x[0])),[{label:'Abordagens',data:itens.map(x=>x[1]),tension:.25,fill:false}],{scales:{y:{beginAtZero:true,ticks:{precision:0}}}});
+  chart('chartCpcGiroAbordagens','line',itens.map(x=>br(x[0])),[{label:'Abordagens',data:itens.map(x=>x[1]),tension:.25,fill:false}],{onClick:(_,els)=>{const item=itens[els[0]?.index];if(item)origemIndicador.abrir({titulo:'GIRO · '+br(item[0]),linhas:giroLinhas(lista.filter(x=>window.CpcRastreabilidade.localGiro(x.registrado_em).slice(0,10)===item[0]),false)},item[1])},scales:{y:{beginAtZero:true,ticks:{precision:0}}}});
 }
 function renderEscolasCpc(payload,erro){
   const valido=!erro&&payload?.autorizado===true&&payload?.escolas;
   $("cpcEscolasTotal").textContent=valido?n(payload.escolas.total):"—";
   $("cpcEscolasInstituicoes").textContent=valido?n(payload.escolas.instituicoes):"—";
+  if(valido){vincularOrigem('cpcEscolasTotal',n(payload.escolas.total),{escolas:true,titulo:'Ocorrências em escolas'});vincularOrigem('cpcEscolasInstituicoes',n(payload.escolas.instituicoes),{escolas:true,instituicoes:true,titulo:'BOs das escolas identificadas (contagem de escolas distintas)'});}
   const lista=valido?(Array.isArray(payload.escolas.ranking)?payload.escolas.ranking:[]):[];
   $("cpcEscolasTabela").innerHTML=valido?(lista.length?lista.map(g=>{
-    const naturezas=(g.naturezas||[]).map(i=>esc(i.tipo||"Não informada")+(i.subtipo?" / "+esc(i.subtipo):"")+" ("+n(i.quantidade)+")").join("; ");
-    return "<tr><td>"+esc(g.nome)+"</td><td>"+n(g.total)+"</td><td>"+(naturezas||"Não informadas")+"</td></tr>";
+    const naturezas=(g.naturezas||[]).map(i=>esc(i.tipo||"Não informada")+(i.subtipo?" / "+esc(i.subtipo):"")+" ("+valorOrigem(n(i.quantidade),{escola:g.nome,tipoEscola:i.tipo??'',subtipoEscola:i.subtipo??'',titulo:'Escola · '+g.nome+' · '+(i.tipo||'Não informada')})+")").join("; ");
+    return "<tr><td>"+esc(g.nome)+"</td><td>"+valorOrigem(n(g.total),{escola:g.nome,titulo:'Escola · '+g.nome})+"</td><td>"+(naturezas||"Não informadas")+"</td></tr>";
   }).join(""):'<tr><td colspan="3">Nenhuma escola classificada neste recorte.</td></tr>'):'<tr><td colspan="3">Indicador não disponível para o filtro atual.</td></tr>';
   const top=lista.slice(0,10);
   if(valido)chart("chartCpcEscolas","bar",top.map(x=>x.nome),
     [{label:"BOs em escolas",data:top.map(x=>n(x.total)),backgroundColor:"#1e7c87",borderRadius:5}],
-    {indexAxis:"y",scales:{x:{beginAtZero:true,ticks:{precision:0}},y:{grid:{display:false}}}});
+    {indexAxis:"y",onClick:(_,els)=>{const g=top[els[0]?.index];if(g)origemIndicador.abrir({escola:g.nome,titulo:'Escola · '+g.nome},n(g.total))},scales:{x:{beginAtZero:true,ticks:{precision:0}},y:{grid:{display:false}}}});
   else{charts.chartCpcEscolas?.destroy();delete charts.chartCpcEscolas}
   $("cpcEscolasNota").textContent=valido
     ?"São contabilizados somente BOs com nome da escola confirmado no cadastro. Registros históricos sem escola informada não são automaticamente negativos. Para distribuição etária de todas as vítimas e infratores, consulte o Dashboard Completo."
@@ -672,7 +685,7 @@ function renderOrigemPoliciaisCpc(payload,erro){
   chart('chartCpcOrigemAtendimento','bar',categorias.map(item=>item.rotulo),
     [{label:'BOs',data:categorias.map(item=>n(contagens[item.valor])),
       backgroundColor:['#125b94','#1e8a78','#b57a22','#615a9d','#3773a6','#64748b'],
-      borderRadius:5}],{indexAxis:'y',plugins:{legend:{display:false}},scales:{
+      borderRadius:5}],{indexAxis:'y',onClick:(_,els)=>{const item=categorias[els[0]?.index];if(item)origemIndicador.abrir({origem:item.valor,titulo:'Origem · '+item.rotulo},n(contagens[item.valor]))},plugins:{legend:{display:false}},scales:{
         x:{beginAtZero:true,ticks:{precision:0}},y:{grid:{display:false}}}});
   $('cpcOrigemClassificacao').textContent=total?
     n(payload.origem_informada)+' de '+total+' BO(s) possuem origem informada. '+n(contagens.NAO_INFORMADA)+' sem classificação.':
@@ -690,11 +703,20 @@ function renderOrigemPoliciaisCpc(payload,erro){
   $('cpcAutoridadesTotal').textContent=n(a.total);
   $('cpcAutoridadesVitimas').textContent=n(a.vitimas);
   $('cpcAutoridadesInfratores').textContent=n(a.infratores);
+  for(const [id,valor,funcional,titulo] of [
+    ['cpcEnvolvidosTotal',payload.envolvidos_total,'qualquer','BOs com policiais ou autoridades'],
+    ['cpcPoliciaisTotal',p.total,'envolvePolicial','BOs com policiais'],
+    ['cpcAutoridadesTotal',a.total,'envolveAutoridade','BOs com autoridades não policiais'],
+    ['cpcPoliciaisVitimas',p.vitimas,'vitimaPolicial','Vítimas policiais'],
+    ['cpcPoliciaisInfratores',p.infratores,'infratorPolicial','Suspeitos policiais'],
+    ['cpcAutoridadesVitimas',a.vitimas,'vitimaAutoridade','Vítimas autoridades'],
+    ['cpcAutoridadesInfratores',a.infratores,'infratorAutoridade','Suspeitos autoridades']
+  ])vincularOrigem(id,n(valor),{funcional,titulo});
   chart('chartCpcEnvolvimentoReservado','bar',
     ['Vítimas policiais','Suspeitos policiais','Vítimas autoridades','Suspeitos autoridades'],
     [{label:'BOs por papel institucional',data:[n(p.vitimas),n(p.infratores),n(a.vitimas),n(a.infratores)],
       backgroundColor:['#1d6d9b','#9f7a2f','#247f73','#8f6283'],borderRadius:5}],
-    {indexAxis:'y',plugins:{legend:{display:false}},scales:{
+    {indexAxis:'y',onClick:(_,els)=>{const x=[['vitimaPolicial',p.vitimas,'Vítimas policiais'],['infratorPolicial',p.infratores,'Suspeitos policiais'],['vitimaAutoridade',a.vitimas,'Vítimas autoridades'],['infratorAutoridade',a.infratores,'Suspeitos autoridades']][els[0]?.index];if(x)origemIndicador.abrir({funcional:x[0],titulo:x[2]},n(x[1]))},plugins:{legend:{display:false}},scales:{
       x:{beginAtZero:true,ticks:{precision:0}},y:{grid:{display:false}}}});
   $('cpcPoliciaisClassificacao').textContent=
     'Cadastros realizados desde 06/11/2026: '+n(p.novos_cadastros)+
@@ -703,12 +725,12 @@ function renderOrigemPoliciaisCpc(payload,erro){
 }
 
 function render(d){const r=d.resumo||{},u=d.unidades||[],grupos=agruparMetricas(u),top=agruparTopNaturezas(d.top_naturezas||[]),serie=agruparSerie(d.serie_diaria||[]);
-$('kOcorrencias').textContent=n(r.total_ocorrencias);$('kConducoes').textContent=n(r.conducoes);$('kPrisoes').textContent=n(r.prisoes);$('kTcos').textContent=n(r.tcos);$('kVeiculos').textContent=n(r.veiculos_recuperados);$('kArmas').textContent=n(r.ocorrencias_armas);$('kDrogas').textContent=n(r.ocorrencias_drogas);
+for(const [id,medida] of [['kOcorrencias','total_ocorrencias'],['kConducoes','conducoes'],['kPrisoes','prisoes'],['kTcos','tcos'],['kVeiculos','veiculos_recuperados'],['kArmas','ocorrencias_armas'],['kDrogas','ocorrencias_drogas']])vincularOrigem(id,n(r[medida]),{medida});
 renderTabelaUnidades(grupos);
-chart('chartUnidades','bar',grupos.map(x=>sigla(x.sigla)),[{label:'Ocorrências',data:grupos.map(x=>n(x.total_ocorrencias))}],{scales:{y:{beginAtZero:true,ticks:{precision:0}}}});
-const datas=[...new Set(serie.map(x=>x.data))].sort(),units=[...new Set(serie.map(x=>x.sigla))],mapa=new Map(serie.map(x=>[x.data+'|'+x.sigla,n(x.total)]));const datasets=units.map(s=>({label:sigla(s),data:datas.map(dt=>mapa.get(dt+'|'+s)||0),tension:.25,fill:false}));chart('chartSerie','line',datas.map(br),datasets,{interaction:{mode:'index',intersect:false},scales:{y:{beginAtZero:true,ticks:{precision:0}}}});
+chart('chartUnidades','bar',grupos.map(x=>sigla(x.sigla)),[{label:'Ocorrências',data:grupos.map(x=>n(x.total_ocorrencias))}],{onClick:(_,els)=>{const g=grupos[els[0]?.index];if(g)origemIndicador.abrir({medida:'total_ocorrencias',unidade:g.unidade_id,titulo:'Ocorrências · '+sigla(g.sigla)},n(g.total_ocorrencias))},scales:{y:{beginAtZero:true,ticks:{precision:0}}}});
+const datas=[...new Set(serie.map(x=>x.data))].sort(),units=[...new Set(serie.map(x=>x.sigla))],mapa=new Map(serie.map(x=>[x.data+'|'+x.sigla,n(x.total)]));const datasets=units.map(s=>({label:sigla(s),data:datas.map(dt=>mapa.get(dt+'|'+s)||0),tension:.25,fill:false}));chart('chartSerie','line',datas.map(br),datasets,{interaction:{mode:'nearest',intersect:true},onClick:(_,els)=>{const el=els[0];if(!el)return;const dt=datas[el.index],sg=units[el.datasetIndex],g=serie.find(x=>x.sigla===sg);if(g)origemIndicador.abrir({unidade:g.unidade_id,data:dt,titulo:'Ocorrências · '+sigla(sg)+' · '+br(dt)},mapa.get(dt+'|'+sg)||0)},scales:{y:{beginAtZero:true,ticks:{precision:0}}}});
 rankList('topNaturezasGeral',d.top_naturezas_geral||[],'natureza');rankList('topBairros',d.top_bairros||[],'bairro');rankList('territorioAisc',d.territorio?.aisc||[],'codigo');rankList('territorioSisc',d.territorio?.sisc||[],'codigo');rankList('territorioSetores',d.territorio?.setores||[],'codigo');
-$('naturezas').innerHTML=top.length?top.map(x=>'<div class="naturezaBox"><h3>'+esc(sigla(x.sigla))+'</h3>'+((x.itens||[]).length?(x.itens||[]).map((i,idx)=>'<div class="rank"><i>'+(idx+1)+'º</i><span title="'+esc(i.natureza)+'">'+esc(i.natureza)+'</span><b>'+n(i.total)+'</b></div>').join(''):'<div class="status">Sem ocorrências no período.</div>')+'</div>').join(''):'<div class="empty">Sem dados para exibir.</div>';
+$('naturezas').innerHTML=top.length?top.map(x=>'<div class="naturezaBox"><h3>'+esc(sigla(x.sigla))+'</h3>'+((x.itens||[]).length?(x.itens||[]).map((i,idx)=>'<div class="rank"><i>'+(idx+1)+'º</i><span title="'+esc(i.natureza)+'">'+esc(i.natureza)+'</span><b>'+valorOrigem(n(i.total),{natureza:i.natureza,unidade:x.unidade_id,titulo:'Natureza · '+i.natureza+' · '+sigla(x.sigla)})+'</b></div>').join(''):'<div class="status">Sem ocorrências no período.</div>')+'</div>').join(''):'<div class="empty">Sem dados para exibir.</div>';
   renderAbordagensGiroCpc();renderAtividadesDocumentadasCpc();renderResumo({...d,unidades:grupos});const selecionada=(d.unidades_disponiveis||[]).find(x=>x.id===$('unidade').value);$('scope').textContent='Abrangência · '+(selecionada?sigla(selecionada.sigla)+' — '+selecionada.nome:'todas as unidades subordinadas');$('heroScope').textContent=selecionada?sigla(selecionada.sigla)+' — '+selecionada.nome:'Todas as unidades subordinadas';$('heroPeriod').textContent=br($('ini').value)+' a '+br($('fim').value);sincronizarAnoMes();atualizarAtalhosCpc();atualizarUrl()}
 async function consultarAtividadesDocumentadasCpc(inicio,fim){
   const dados=[],passo=1000;
@@ -754,6 +776,8 @@ async function consultarGiroCpcPaginado(inicio,fim){
 let versaoConsultaCpc=0;
 async function carregar(){
   const versao=++versaoConsultaCpc;
+  origemIndicador.reiniciar();
+  window.CpcDetalhamentoOrigem.reiniciar();
   renderOrigemPoliciaisCpc(null,'aguardando dados');
   renderEscolasCpc(null,'aguardando dados');
   window.CpcAnaliseIntegrada?.resetar();
@@ -788,6 +812,7 @@ async function carregar(){
     if(cv.error)console.warn('Indicador CPC de pessoas abordadas sem dados da Cavalaria:',cv.error.message);
     popularUnidades();
     if(!args.p_unidade_id&&$('unidade').value){carregar();return}
+    origemIndicador.configurar(db,args,hierarquiaUnidades,catalogoTerritorial,ocpi.data?.autorizado===true&&ocpi.data?.pode_ver_envolvimento===true);
     render(r.data);
     renderOrigemPoliciaisCpc(ocpi.data,ocpi.error||(!ocpi.data?.autorizado?'sem autorização':null));
     renderEscolasCpc(ocpi.data,ocpi.error||(!ocpi.data?.autorizado?'sem autorização':null));
