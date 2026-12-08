@@ -382,3 +382,14 @@ Não foram executados comandos de esvaziamento de tabelas, nem alterações de r
 **Estado:** correção específica aplicada e verificada por metadados em produção; teste funcional com perfis reais ainda pendente. Nova consulta ao diagnóstico de segurança manteve os três avisos e o informativo anteriores, que correspondem a outros itens da auditoria. Próxima etapa proposta: diagnosticar em leitura os fluxos de armazenamento de imagens, preparar plano de acesso restrito e compatibilidade, sem mudar a configuração antes de autorização específica.
 
 A branch principal permaneceu no commit oficial anteriormente registrado. Os workflows foram relidos e as duas branches continuam protegidas. Esta atualização é exclusivamente documental e sanitizada.
+
+
+### Decisão de escopo: encerramento do recurso de fotografias — 08/12/2026
+
+**Checkpoint documental 2026-12-08.6.** O responsável declarou que o SIE-CPC não trabalhará mais com fotografias. Essa decisão substitui o plano anterior de manter o recurso de imagens com acesso restrito. O levantamento de código em leitura identificou dependências remanescentes no cadastro de ações preventivas e na geração de relatórios. A busca automatizada não retornou correspondências; a inspeção direta dos arquivos confirmou essas dependências. O inventário completo permanece pendente.
+
+Diretriz de implementação proposta: retirar o envio, a apresentação e o tratamento de fotografias do fluxo funcional, preservando os demais dados das ações preventivas, os relatórios estatísticos, os brasões e a identidade visual institucional. Preparar bloqueio de novos envios e acesso público aos arquivos antigos após análise de dependências, com preservação de registros existentes. Não excluir fotografias ou referências históricas, remover colunas, apagar armazenamento ou modificar políticas de produção sem autorização específica e avaliação de retenção documental. O encerramento do recurso não implica autorização de destruição de acervo.
+
+**Estado:** decisão registrada; desativação técnica e teste de regressão ainda pendentes. Nesta interação não foram feitas alterações funcionais, de banco ou armazenamento. Próxima etapa: preparar correção isolada, validar cadastro e relatórios sem fotografias, planejar desativação segura do armazenamento legado e submetê-la à autorização correspondente. As demais pendências da segurança permanecem abertas.
+
+As duas branches continuam protegidas, os workflows foram relidos sem novos gatilhos documentais identificados e este registro não inclui dados operacionais.
