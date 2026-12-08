@@ -11,7 +11,7 @@ for(const id of ['cpcAnaliseIntegrada','cpcAnaliseCarregar','cpcAnaliseStatus','
   'cpcAnaliseLogradouros','cpcAnaliseMatrizCabecalho','cpcAnaliseMatrizTurnos','cpcAnaliseGraficoDias'])assert.match(html,new RegExp('id="'+id+'"'),id);
 assert.match(html,/Painel Estatístico Integrado do CPC/);
 assert.match(html,/<main>\s*<section class="panel">/,'filtros continuam visíveis durante o carregamento');
-assert.match(html,/cpc-analise-integrada\.js\?v=20261124-2/);
+assert.match(html,/cpc-analise-integrada\.js\?v=20261208-naturezas-unidades1/);
 assert.match(html,/CpcAnaliseIntegrada\?\.configurar\(db,args,hierarquiaUnidades,r\.data\.resumo\?\.total_ocorrencias,catalogoTerritorial\)/);
 assert.match(html,/CpcAnaliseIntegrada\?\.resetar\(\)/);
 assert.doesNotMatch(html,/<a href="dashboard\.html">/,'CPC não aponta para dashboard duplicado');
@@ -61,7 +61,7 @@ assert.equal(soma('Armas por tipo · PISTOLA'),1);
 assert.equal(soma('Munições por calibre · 9MM'),4);
 assert.equal(soma('Entorpecentes por tipo · MACONHA'),1);
 assert.equal(soma('Bens subtraídos · CELULAR'),2);
-assert.equal(soma('Comandante · PM Silva'),1);
+assert.equal(soma('Comandante · PM Silva — Unidade não informada'),1);
 assert.equal(soma('Documentos · BO'),1);
 assert.equal(soma('Naturezas · FURTO'),1,'a mesma natureza em um BO não duplica o documento');
 assert.equal(soma('Naturezas · DANO'),1);

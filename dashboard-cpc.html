@@ -143,7 +143,7 @@ main{width:min(1440px,96%);margin:-31px auto 45px}.panel{background:#fff;border:
 
 </style>
 <script src="naturezas-estatisticas.js?v=20261125-consolidacao1"></script><script src="auth-config.js"></script>
-<script src="auth-guard.js"></script><script src="estatistica-indicadores.js?v=20261012-1"></script><script src="cipa-home.js?v=20261012-rastreabilidade3"></script><script src="cipg-home.js?v=20261012-rastreabilidade3"></script><script src="cpc-rastreabilidade.js?v=20261014-documento1"></script><script src="cpc-detalhamento-origem.js?v=20261014-documento2"></script><script src="cpc-documento-leitura.js?v=20261014-documento2"></script><script src="cpc-indicadores-dashboard.js?v=20261013-indicadores1"></script><script src="cpc-analise-integrada.js?v=20261124-2"></script><script src="indicadores-origem-envolvimento.js?v=20261106-1"></script>
+<script src="auth-guard.js"></script><script src="estatistica-indicadores.js?v=20261012-1"></script><script src="cipa-home.js?v=20261012-rastreabilidade3"></script><script src="cipg-home.js?v=20261012-rastreabilidade3"></script><script src="cpc-rastreabilidade.js?v=20261014-documento1"></script><script src="cpc-detalhamento-origem.js?v=20261014-documento2"></script><script src="cpc-documento-leitura.js?v=20261014-documento2"></script><script src="cpc-indicadores-dashboard.js?v=20261013-indicadores1"></script><script src="cpc-analise-integrada.js?v=20261208-naturezas-unidades1"></script><script src="indicadores-origem-envolvimento.js?v=20261106-1"></script>
 </head>
 <body>
 <div id="loading" class="loading">Carregando central executiva do CPC...</div>
@@ -325,9 +325,9 @@ main{width:min(1440px,96%);margin:-31px auto 45px}.panel{background:#fff;border:
     <h3 data-cpc-analise-area="produtividade">Resumo da produtividade operacional</h3>
     <div id="cpcAnaliseProdutividade" class="cpcAnaliseCartoes" data-cpc-analise-area="produtividade"></div>
     <div class="cpcAnaliseGrade">
-      <div class="cpcAnaliseBox" data-cpc-analise-area="produtividade"><h3>Ocorrências por comandante de viatura</h3><p>BOs associados ao comandante informado.</p><div id="cpcAnaliseComandantes"></div></div>
+      <div class="cpcAnaliseBox" data-cpc-analise-area="produtividade"><h3>Ocorrências por comandante de viatura</h3><p>BOs por comandante e unidade operacional registrada na ocorrência (não lotação funcional).</p><div id="cpcAnaliseComandantes"></div></div>
       <div class="cpcAnaliseBox" data-cpc-analise-area="produtividade"><h3>Documentos produzidos</h3><p>Tipos registrados nos BOs. Os TCOs possuem indicador próprio no resumo executivo e não são somados nesta lista.</p><div id="cpcAnaliseDocumentos"></div></div>
-      <div class="cpcAnaliseBox" data-cpc-analise-area="produtividade"><h3>Naturezas das ocorrências</h3><p>Um BO pode ter mais de uma natureza; cada natureza conta o BO uma vez.</p><div id="cpcAnaliseNaturezas"></div></div>
+      <div class="cpcAnaliseBox" data-cpc-analise-area="produtividade"><h3>Naturezas das ocorrências</h3><p>Naturezas equivalentes consolidadas. Cada BO conta uma vez por categoria; outras naturezas distintas permanecem separadas.</p><div id="cpcAnaliseNaturezas"></div></div>
       <div class="cpcAnaliseBox" data-cpc-analise-area="territorial"><h3>Bairros com maior incidência</h3><p>Distribuição por bairro informado no BO.</p><div id="cpcAnaliseBairros"></div></div>
       <div class="cpcAnaliseBox" data-cpc-analise-area="territorial"><h3>Logradouros com maior incidência</h3><p>Ruas e avenidas conforme endereço cadastrado, sem padronização automática.</p><div id="cpcAnaliseLogradouros"></div></div>
       <div class="cpcAnaliseBox" data-cpc-analise-area="produtividade"><h3>Bens subtraídos</h3><p>Quantidade de itens por categoria, não BOs distintos.</p><div id="cpcAnaliseBens"></div></div>
