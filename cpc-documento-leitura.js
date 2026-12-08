@@ -125,7 +125,7 @@ const vinculosOcorrencia=Object.freeze([
 async function listarVinculo(tabela,id){
   const rows=[],passo=500;
   for(let p=0;p<100;p++){
-    const r=await cliente.from(tabela).select('*').eq('ocorrencia_id',id).order('id',{ascending:true}).range(p*passo,(p+1)*passo-1);
+    const r=await cliente.from(tabela).select('*').eq('ocorrencia_id',id).order(['cipa_ocorrencias_ambientais','ocorrencias_naturezas_ppe'].includes(tabela)?'ocorrencia_id':'id',{ascending:true}).range(p*passo,(p+1)*passo-1);
     if(r.error)throw Error('Consulta vinculada indisponível');
     const lote=r.data||[];
     rows.push(...lote.filter(x=>String(x.ocorrencia_id)===id));
