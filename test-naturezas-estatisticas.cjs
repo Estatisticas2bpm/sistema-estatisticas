@@ -6,7 +6,17 @@ const rank = Object.fromEntries(N.rank(rows));
 assert.equal(rank.HOMICÍDIO,2);
 assert.equal(rank.ROUBO,1);
 assert.equal(rank['MORTE DECORRENTE DE INTERVENÇÃO POLICIAL'],1);
-assert.equal(rank['MORTE SUSPEITA — MORTE A ESCLARECER'],1);
+// O painel usa a natureza-base; o complemento e a fonte documental permanecem.
+assert.equal(rank['MORTE SUSPEITA'],1);
+assert.equal(rank['MORTE SUSPEITA — MORTE A ESCLARECER'],undefined);
+assert.equal(N.registradas(rows[6]).includes('MORTE SUSPEITA — MORTE A ESCLARECER'),true);
+assert.equal(N.busca(rows[6],'MORTE A ESCLARECER'),true);
+assert.equal(N.categoria('MORTE A ESCLARECER'),'MORTE A ESCLARECER');
+assert.equal(N.contem(rows[6],'HOMICÍDIO'),false);
+assert.equal(N.contem(rows[6],'ENCONTRO DE CADÁVER'),false);
+assert.equal(N.categoria('VIAS DE FATO - PRATICAR VIAS DE FATO CONTRA ALGUÉM (ART. 21 DO LCP)'),'VIAS DE FATO');
+assert.equal(N.categoria('AMEAÇA EM VIOLÊNCIA DOMÉSTICA'),'MARIA DA PENHA / VIOLÊNCIA DOMÉSTICA');
+assert.equal(N.categoria('LESÃO CORPORAL EM VIOLÊNCIA DOMÉSTICA'),'MARIA DA PENHA / VIOLÊNCIA DOMÉSTICA');
 assert.equal(N.busca(rows[3],'HOMICÍDIO'),false);
 assert.equal(N.busca(rows[4],'HOMICÍDIO'),false);
 assert.equal(N.busca(rouboHomicidio,'rou'),true);
