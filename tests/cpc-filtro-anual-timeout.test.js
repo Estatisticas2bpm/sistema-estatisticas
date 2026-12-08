@@ -22,14 +22,15 @@ function classList(){const set=new Set();return {add:x=>set.add(x),remove:x=>set
 const elements=Object.fromEntries(ids.map(id=>[id,{value:'',textContent:'',style:{},classList:classList()}]));
 elements.ini.value='2026-10-01';elements.fim.value='2026-10-12';
 const main={classList:classList()};
-const pending=[],rendered=[],calls=[];
+const pending=[],rendered=[],calls=[],analises=[];
+let argsAnalise=null;
 const context={
   db:{rpc:(nome,args)=>{assert.equal(nome,'obter_indicadores_origem_envolvimento_cpc');assert.equal(args.data_inicio,elements.ini.value);return Promise.resolve({data:{autorizado:true,origens:{},policiais:{}},error:null})}},
   renderOrigemPoliciaisCpc:()=>{},
   renderEscolasCpc:()=>{},
   catalogoTerritorial:null,
   origemIndicador:{reiniciar(){},configurar(){}},
-  window:{SistemaAuth:{ready:Promise.resolve()},CpcIndicadoresDashboard:{carregar:()=>Promise.resolve()},CpcDetalhamentoOrigem:{reiniciar(){}},CpcDocumentoLeitura:{configurar(){}}},
+  window:{SistemaAuth:{ready:Promise.resolve()},CpcIndicadoresDashboard:{carregar:()=>Promise.resolve()},CpcDetalhamentoOrigem:{reiniciar(){}},CpcDocumentoLeitura:{configurar(){}},CpcAnaliseIntegrada:{resetar(){argsAnalise=null},configurar(db,args){argsAnalise={...args}},carregar(){analises.push(argsAnalise);return Promise.resolve()}}},
   document:{querySelector:()=>main},
   $:id=>elements[id],
   br:s=>s,
@@ -56,6 +57,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   pending[1].resolve(result(pending[1]));await b;
   pending[0].resolve(result(pending[0]));await a;
   assert.deepEqual(rendered,['2026-01-01'],'resposta antiga não substitui período anual');
+  assert.equal(analises.length,1);assert.equal(analises[0].data_inicio,'2026-01-01');
   assert.equal(main.classList.contains('cpcConsultaSemResultado'),false);
   assert.match(elements.status.textContent,/3\.598/);
 
@@ -64,6 +66,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   pending[2].resolve({data:null,error:{message:'canceling statement due to statement timeout'}});await erro;
   assert.equal(main.classList.contains('cpcConsultaSemResultado'),true,'não mostrar números antigos após erro');
   assert.match(elements.status.textContent,/timeout/);
+  assert.equal(analises.length,1,'falha no resumo não inicia análise');
   assert.match(elements.status.textContent,/resultados do período anterior foram ocultados/i);
 
   elements.ini.value='2026-01-01';elements.fim.value='2026-10-12';
@@ -77,11 +80,12 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
     p_ocorrencia:'SINISTRO',p_bairro:'CENTRO',p_companhia:'1ª CIA',p_turno:'NOITE'
   },'todos os dez filtros devem ser transmitidos integralmente à RPC');
   pending[3].resolve(result(pending[3]));await combinado;
+  assert.equal(analises.length,2);assert.deepEqual(JSON.parse(JSON.stringify(analises[1])),JSON.parse(JSON.stringify(calls[3])));
   assert.equal(main.classList.contains('cpcConsultaSemResultado'),false);
   for(const id of Object.keys(campos))elements[id].value='';
   elements.ini.value='2026-12-01';elements.fim.value='2026-01-01';
   await context.carregar();
-  assert.equal(calls.length,4,'datas inválidas não consultam o banco');
+  assert.equal(calls.length,4,'datas inválidas não consultam o banco');assert.equal(analises.length,2);
   assert.match(elements.status.textContent,/Período inválido/);
   console.log('PASS: filtro anual CPC, concorrência, timeout, intervalo inválido e cache territorial.');
 })().catch(e=>{console.error(e);process.exitCode=1});
