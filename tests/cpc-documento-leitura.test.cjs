@@ -15,7 +15,7 @@ assert.match(list,/data-documento-index/);
 assert.match(list,/CpcDocumentoLeitura\?\.fechar\(\)/,'mudar filtros fecha documento do escopo anterior');
 assert.match(list,/CpcDocumentoLeitura\?\.abrir\(linha\)/);
 for(const idHtml of ['cpcDocumentoLeitura','cpcDocTitulo','cpcDocConteudo','cpcDocVinculo','cpcDocFechar','cpcDocStatus'])assert.match(html,new RegExp('id="'+idHtml+'"'));
-assert.match(html,/cpc-documento-leitura\.js\?v=20261014-documento2/);
+assert.match(html,/cpc-documento-leitura\.js\?v=20261208-documento3/);
 assert.match(html,/CpcDocumentoLeitura\.configurar\(db\)/);
 assert.doesNotMatch(script,/\.insert\(|\.update\(|\.delete\(|\.upsert\(|\.remove\(/,'o visualizador nunca altera dados');
 assert.match(script,/\.rpc\('obter_ocorrencia_publica'/);

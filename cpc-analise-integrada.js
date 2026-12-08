@@ -153,7 +153,7 @@ function gerarGrupos(registros){
     const atual=map.get(k);
     if(atual){atual.quantidade+=quantidade;return}
     const linha={fonte:'BO / ocorrência',data:dataBr(o.data_ocorrencia),referencia:norm(o.numero_bo)||String(o.id),
-      descricao:descricao||norm(o.ocorrencia)||'Ocorrência',quantidade,unidade:'',criterio:'data_ocorrencia',
+      descricao:descricao||norm(o.ocorrencia)||'Ocorrência',quantidade,unidade:'',criterio:'data_ocorrencia',unidade_operacional:unidadeComandante(o,config?.unidades),
       indicadores:[nome],registro_id:o.id,origem_tabela:'ocorrencias'};
     map.set(k,linha);linhas.push(linha);
   };
@@ -161,6 +161,7 @@ function gerarGrupos(registros){
   const somar=(nome,o,q=1,desc='')=>{if(q<=0)return;soma.set(nome,(soma.get(nome)||0)+q);adicionar(nome,o,q,desc)};
   registros.forEach(o=>{
     if(!uuid(o.id))return;
+    somar('BOs cadastrados',o);
     const nome=norm(o.comandante);
     if(!ni(nome)){
       const unidade=unidadeComandante(o,config?.unidades);
@@ -211,7 +212,9 @@ function gerarGrupos(registros){
     tipos.forEach(tipo=>somar('Entorpecentes por tipo · '+tipo,o,1));
     (Array.isArray(o.bens_subtraidos)?o.bens_subtraidos:[]).forEach(b=>{
       const cat=ni(b.categoria)?'Não informada':norm(b.categoria);
-      somar('Bens subtraídos · '+cat,o,Math.max(1,inteiro(b.quantidade)),norm(b.descricao)||norm(o.ocorrencia));
+      const q=Math.max(1,inteiro(b.quantidade));
+      somar('Bens subtraídos · '+cat,o,q,norm(b.descricao)||norm(o.ocorrencia));
+      somar('Bens subtraídos',o,q);
     });
     ['Infratores','Vítimas'].forEach(tipo=>{
       pessoas(o,tipo).forEach(p=>{
@@ -265,7 +268,7 @@ function renderizarMatriz(totais){
   }
 }
 function abrirIndicador(indicador){
-  if(!carregou||!config||!indicadores.some(([k])=>k===indicador))return;
+  if(!carregou||!config)return;
   global.CpcDetalhamentoOrigem?.registrar('ANALISE',grupos,false,config.args.data_inicio,config.args.data_fim);
   global.CpcDetalhamentoOrigem?.abrir('ANALISE',indicador);
 }
@@ -299,7 +302,7 @@ function render(registros,escopo,esperado){
     tabelaRanking('cpcAnalise'+id+'Idade',pares(dados.totais,tipo+' · Idade · '),tipo+' · Idade · ');
   });
   $('cpcAnaliseEscopo').textContent=escopo;
-  $('cpcAnaliseTotal').textContent=fmt(calculado.total);
+  $('cpcAnaliseTotal').innerHTML='<button type="button" class="cpcValorOrigem" data-analise-indicador="BOs cadastrados">'+fmt(calculado.total)+'</button>';
   $('cpcAnaliseStatus').textContent='Análise detalhada de '+fmt(calculado.total)+' BO(s) autorizados, com as mesmas datas e filtros selecionados. Os indicadores de pessoas representam pessoas registradas; os de materiais representam quantidades, não documentos.';
   const alerta=$('cpcAnaliseConferencia');
   alerta.hidden=esperado===null||esperado===calculado.total;
@@ -380,9 +383,18 @@ async function comparar(){
       ['Veículos recuperados','veiculos'],['Foragidos localizados','foragidos'],
       ['Armas registradas','armas'],['Munições registradas','municoes'],
       ['Ocorrências com entorpecentes','drogas'],['Bens subtraídos','bens']];
+    const antesGrupos=gerarGrupos(anteriorFiltrado).linhas;
+    const deltaGrupos=[];
+    for(const [nome] of metadados){
+      const assinar=(rows,sinal,periodo)=>rows.filter(x=>x.indicadores.includes(nome)).map(x=>({...x,fonte:x.fonte+' · '+periodo,quantidade:sinal*x.quantidade,indicadores:[nome]}));
+      deltaGrupos.push(...assinar(grupos,1,'atual'),...assinar(antesGrupos,-1,'comparado'));
+    }
+    global.CpcDetalhamentoOrigem?.registrar('COMPARACAO_ANTERIOR',antesGrupos,false,anterior.inicio,anterior.fim);
+    global.CpcDetalhamentoOrigem?.registrar('COMPARACAO_VARIACAO',deltaGrupos,false,anterior.inicio,a.data_fim);
+    const link=(nome,valor,periodo)=>'<button type="button" class="cpcValorOrigem" data-analise-indicador="'+esc(nome)+'" data-analise-periodo="'+periodo+'">'+esc(periodo==='delta'&&valor>0?'+'+fmt(valor):fmt(valor))+'</button>';
     $('cpcAnaliseComparacaoTabela').innerHTML=metadados.map(([nome,k])=>{
       const delta=atual[k]-antes[k];
-      return '<tr><td>'+esc(nome)+'</td><td>'+fmt(atual[k])+'</td><td>'+fmt(antes[k])+'</td><td>'+esc((delta>0?'+':'')+fmt(delta))+'</td></tr>';
+      return '<tr><td>'+esc(nome)+'</td><td>'+link(nome,atual[k],'atual')+'</td><td>'+link(nome,antes[k],'anterior')+'</td><td>'+link(nome,delta,'delta')+'</td></tr>';
     }).join('');
     $('cpcAnaliseComparacaoPeriodo').textContent='Período atual: '+dataBr(a.data_inicio)+' a '+dataBr(a.data_fim)+
       ' · comparação: '+dataBr(anterior.inicio)+' a '+dataBr(anterior.fim)+'. Mesmo filtro de unidade e território, aplicável a BOs.';
@@ -405,7 +417,8 @@ function iniciar(){
   $('cpcAnaliseIntegrada')?.addEventListener('click',e=>{
     const botao=e.target.closest('[data-analise-indicador]');
     if(!botao||!carregou||!config)return;
-    const indicador=botao.dataset.analiseIndicador;
+    const indicador=botao.dataset.analiseIndicador,periodo=botao.dataset.analisePeriodo;
+    if(periodo==='anterior'||periodo==='delta'){global.CpcDetalhamentoOrigem?.abrir(periodo==='anterior'?'COMPARACAO_ANTERIOR':'COMPARACAO_VARIACAO',indicador);return;}
     abrirIndicador(indicador);
   });
 }

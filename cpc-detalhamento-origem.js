@@ -11,7 +11,7 @@ const displayName=s=>String(s||'').replace(/^(\d+)BPM$/i,(_,n)=>n+'º BPM');
 const documentos=new Map();
 const tamanhoPagina=12;
 const idValido=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||''));
-let atual='',pagina=0,termo='',fonte='',indicador='',iniciado=false;
+let atual='',pagina=0,termo='',fonte='',indicador='',iniciado=false,focoAnterior=null;
 function linhasAtuais(){
   const todos=documentos.get(atual)?.linhas||[];
   const t=normalizar(termo);
@@ -36,12 +36,13 @@ function montar(){
     const disponivel=idValido(x.registro_id)&&!!x.origem_tabela;
     const ref=disponivel?'<button type="button" class="cpcOrigemVerDocumento" data-documento-index="'+(pagina*tamanhoPagina+i)+'" aria-label="Abrir cadastro '+esc(x.referencia)+'">'+esc(x.referencia)+' ↗</button>':
       '<span title="Cadastro completo indisponível">'+esc(x.referencia)+'</span>';
-    return '<tr><td>'+esc(x.data)+'</td><td>'+esc(x.fonte)+'</td>'+
+    return '<tr><td>'+esc(x.data)+'</td><td>'+esc(x.fonte)+(x.unidade_operacional?'<small class="cpcOrigemUnidade">'+esc(x.unidade_operacional)+'</small>':'')+'</td>'+
       '<td class="cpcOrigemReferencia">'+ref+'</td>'+
       '<td>'+esc(x.descricao)+'</td><td class="cpcOrigemMedida">'+valorMedida(x)+'</td>'+
       '<td>'+esc(x.criterio)+'</td></tr>';
   }).join('')||'<tr><td colspan="6" class="cpcOrigemSemResultados">Nenhum registro corresponde à pesquisa.</td></tr>';
-  $('cpcOrigemQuantidade').textContent=filtradas.length+' registro(s) relacionado(s) ao indicador · '+d.linhas.length+' registro(s) de origem. Valores somados podem diferir da quantidade de documentos.';
+  $('cpcOrigemQuantidade').textContent=filtradas.length+' registro(s) relacionado(s) ao indicador · '+d.linhas.length+' registro(s) de origem. Valores somados podem diferir da quantidade de documentos.'+
+    (indicador&&filtradas.length?' · Soma das contribuições exibidas: '+filtradas.reduce((s,x)=>s+(Number(x.quantidade)||0),0).toLocaleString('pt-BR',{maximumFractionDigits:2}):'');
   $('cpcOrigemPagina').textContent='Página '+(pagina+1)+' de '+totalPaginas;
   $('cpcOrigemAnterior').disabled=pagina===0;
   $('cpcOrigemProximo').disabled=pagina===totalPaginas-1;
@@ -50,6 +51,7 @@ function montar(){
 function abrir(sigla,indicadorSelecionado=''){
   if(!documentos.has(sigla))return;
   inicializar();
+  if(!atual)focoAnterior=document.activeElement;
   atual=sigla;pagina=0;termo='';fonte='';indicador=String(indicadorSelecionado||'');
   const d=documentos.get(sigla);
   const painel=$('cpcDetalhamentoOrigem');
@@ -60,7 +62,7 @@ function abrir(sigla,indicadorSelecionado=''){
   if(identificacaoCiptur)identificacaoCiptur.hidden=sigla!=='CIPTUR';
   const aviso=$('cpcOrigemAlerta');
   aviso.hidden=!d.parcial;
-  aviso.textContent=d.parcial?'A consulta de uma fonte especializada falhou. A trilha está incompleta; não interprete dados ausentes como zero.':'';
+  aviso.textContent=d.parcial?(d.aviso||'A consulta de uma fonte especializada falhou. A trilha está incompleta; não interprete dados ausentes como zero.'):'';
   $('cpcOrigemBusca').value='';
   const fontes=[...new Set(d.linhas.map(x=>x.fonte).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   $('cpcOrigemFonte').innerHTML='<option value="">Todas as fontes</option>'+
@@ -68,15 +70,17 @@ function abrir(sigla,indicadorSelecionado=''){
   painel.hidden=false;
   montar();
   painel.scrollIntoView?.({behavior:'smooth',block:'start'});
+  $('cpcOrigemFechar').focus?.();
 }
 function fechar(){
   const painel=$('cpcDetalhamentoOrigem');
   if(painel)painel.hidden=true;
   atual='';pagina=0;termo='';fonte='';indicador='';
+  if(focoAnterior?.isConnected)focoAnterior.focus?.();focoAnterior=null;
 }
-function registrar(sigla,linhas,parcial,inicio,fim){
+function registrar(sigla,linhas,parcial,inicio,fim,aviso=''){
   documentos.set(String(sigla),{
-    linhas:Array.isArray(linhas)?linhas:[],parcial:!!parcial,inicio:String(inicio||''),fim:String(fim||'')
+    linhas:Array.isArray(linhas)?linhas:[],parcial:!!parcial,inicio:String(inicio||''),fim:String(fim||''),aviso:String(aviso||'')
   });
 }
 function reiniciar(){
@@ -102,6 +106,7 @@ function inicializar(){
   if(!$('cpcDetalhamentoOrigem'))return;
   iniciado=true;
   $('cpcOrigemFechar').addEventListener('click',fechar);
+  document.addEventListener?.('keydown',e=>{if(!atual||!$('cpcDocumentoLeitura')?.hidden)return;if(e.key==='Escape'){e.preventDefault();fechar();}});
   $('cpcOrigemBusca').addEventListener('input',e=>{
     termo=e.target.value;pagina=0;montar();
   });
@@ -123,5 +128,5 @@ function inicializar(){
     global.CpcDocumentoLeitura?.abrir(linha);
   });
 }
-global.CpcDetalhamentoOrigem=Object.freeze({abrir,fechar,registrar,reiniciar,linhasAtuais,valorMedida});
+global.CpcDetalhamentoOrigem=Object.freeze({abrir,fechar,registrar,reiniciar,linhasAtuais,valorMedida,estaAberto:sigla=>atual===sigla&&!$('cpcDetalhamentoOrigem')?.hidden});
 })(window);
