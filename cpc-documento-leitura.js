@@ -16,7 +16,8 @@ const tabelas=Object.freeze({
   cipg_eventos_guarda:'CIPG · evento de guarda',
   cavalaria_servicos_produtividade:'Cavalaria · serviço de policiamento',
   ciptur_autos_infracao:'CIPTUR · auto de infração',
-  giro_abordagens:'GIRO · registro de abordagem'
+  giro_abordagens:'GIRO · registro de abordagem',
+  cpc_atividades_documentadas:'Atividade operacional documentada'
 });
 const rotulos=Object.freeze({
   numero_bo:'Número do BO',numero_tco:'Número do TCO',tipo_registro:'Tipo de registro',
@@ -24,6 +25,7 @@ const rotulos=Object.freeze({
   ocorrencia:'Natureza da ocorrência',crime:'Crime',historico_resumido:'Relato / histórico resumido',
   detalhes:'Detalhes registrados',observacao:'Observações',observacao_final:'Observações finais',
   endereco:'Endereço',endereco_formatado:'Endereço formatado',bairro:'Bairro',municipio:'Município',
+  latitude:'Latitude GPS',longitude:'Longitude GPS',numero_endereco:'Número do endereço',
   vtr:'Viatura',comandante:'Comandante',componente_2:'Integrante 2',componente_3:'Integrante 3',
   componente_4:'Integrante 4',numero_conduzidos:'Pessoas conduzidas',conducoes_operacionais:'Conduções',
   veiculos_recuperados:'Veículos recuperados',materialidade:'Materialidade',
@@ -49,12 +51,12 @@ const prioridade=['numero_bo','numero_tco','numero','documento_referencia','nume
   'municipio','bairro','endereco','vtr','comandante'];
 const historicos=new Set(['historico_resumido','detalhes','observacao','observacao_final','intercorrencias','observacoes',
   'alteracao_pessoal','alteracao_instalacoes','alteracao_material','outros_solicitacoes']);
-let cliente=null,versao=0,anteriorFoco=null,ativo=null,iniciado=false;
+let cliente=null,unidades=null,versao=0,anteriorFoco=null,ativo=null,iniciado=false;
 function tituloCampo(chave){
   return rotulos[chave]||chave.replaceAll('_',' ').replace(/^\w/,c=>c.toUpperCase());
 }
 function valor(v){
-  if(v===null||v===undefined||v==='')return 'Não informado';
+  if(v===null||v===undefined||v===''||v==='__LEGADO_SEM_COORDENADA__')return 'Não informado';
   if(typeof v==='boolean')return v?'Sim':'Não';
   if(typeof v==='object')return JSON.stringify(v,null,2);
   return String(v);
@@ -114,6 +116,37 @@ async function buscar(linha){
   if(tabela==='ocorrencias')return cliente.rpc('obter_ocorrencia_publica',{p_id:id});
   return cliente.from(tabela).select('*').eq('id',id).maybeSingle();
 }
+const vinculosOcorrencia=Object.freeze([
+  ['tcos','TCOs vinculados'],['ocorrencias_naturezas_ppe','Naturezas originais do PPE'],
+  ['cipa_ocorrencias_ambientais','Informações ambientais'],['cipa_pessoas_envolvidas','Pessoas envolvidas — CIPA'],
+  ['cipa_fauna','Fauna'],['cipa_autos_infracao','Autos de infração ambiental'],['cipa_autos_notificacao','Autos de notificação'],
+  ['cipa_termos_embargo','Termos de embargo'],['cipa_tcos_ambientais','TCOs ambientais'],['cipa_tdba','TDBA'],['cipa_educacao_ambiental','Educação ambiental']
+]);
+async function listarVinculo(tabela,id){
+  const rows=[],passo=500;
+  for(let p=0;p<100;p++){
+    const r=await cliente.from(tabela).select('*').eq('ocorrencia_id',id).order('id',{ascending:true}).range(p*passo,(p+1)*passo-1);
+    if(r.error)throw Error('Consulta vinculada indisponível');
+    const lote=r.data||[];
+    rows.push(...lote.filter(x=>String(x.ocorrencia_id)===id));
+    if(lote.length<passo)return rows;
+  }
+  throw Error('Limite de consulta vinculada atingido');
+}
+async function carregarVinculos(doc,token){
+  if(!Array.isArray(unidades))return;
+  const u=unidades.find(x=>String(x.id)===String(doc.unidade_id));
+  const specs=vinculosOcorrencia.filter(([t])=>!t.startsWith('cipa_')||String(u?.sigla).toUpperCase()==='CIPA');
+  const resultados=await Promise.all(specs.map(async ([t,rotulo])=>{
+    try{return {rotulo,rows:await listarVinculo(t,doc.id)}}catch(_){return {rotulo,erro:true}}
+  }));
+  if(token!==versao||!autorizado())return;
+  const el=$('cpcDocVinculos');
+  if(!el)return;
+  el.innerHTML=resultados.map(({rotulo,rows,erro})=>erro?'<p class="cpcDocNota">'+esc(rotulo)+': consulta indisponível para este perfil ou registro.</p>':
+    rows.length?rows.map((row,i)=>grupo(rotulo+' · '+(i+1),campos(row,k=>k!=='ocorrencia_id'))).join(''):'').join('');
+  if(resultados.some(x=>x.erro))mostrar('Cadastro principal carregado. Algumas fontes vinculadas não puderam ser consultadas.',true);
+}
 async function abrir(linha){
   iniciar();
   if(!$('cpcDocumentoLeitura'))return;
@@ -145,19 +178,20 @@ async function abrir(linha){
     const resumo=campos(doc,k=>!historicos.has(k));
     const historico=campos(doc,k=>historicos.has(k));
     $('cpcDocConteudo').innerHTML=grupo('Informações cadastradas',resumo)+grupo('Relato, histórico e observações',historico)+
-      '<p class="cpcDocNota">Este visualizador mostra os dados salvos no SIE-CPC. O PDF original somente poderá ser aberto quando houver arquivo efetivamente armazenado e acesso autorizado. Nenhum PDF é presumido a partir do número do BO.</p>';
+      '<div id="cpcDocVinculos" aria-live="polite"></div><p class="cpcDocNota">Este visualizador mostra os dados salvos no SIE-CPC. O PDF original somente poderá ser aberto quando houver arquivo efetivamente armazenado e acesso autorizado. Nenhum PDF é presumido a partir do número do BO.</p>';
     const vinculo=ativo.ocorrencia_id||ativo.servico_id;
     if(uuid(vinculo)&&vinculo!==id){
       $('cpcDocVinculo').hidden=false;
-      $('cpcDocVinculo').textContent=linha.ocorrencia_id?'Abrir BO vinculado (somente leitura)':'Abrir serviço vinculado (somente leitura)';
+      $('cpcDocVinculo').textContent=ativo.ocorrencia_id?'Abrir BO vinculado (somente leitura)':'Abrir serviço vinculado (somente leitura)';
     }
     mostrar('Documento carregado para consulta. Inclusão, edição e exclusão não estão disponíveis.');
+    if(tabela==='ocorrencias')await carregarVinculos(doc,token);
   }catch(e){
     if(token!==versao)return;
     console.error('Falha ao consultar documento CPC',e);
     mostrar('Não foi possível abrir o documento. Verifique o vínculo, a autorização e a disponibilidade do registro.',true);
   }
 }
-function configurar(db){cliente=db}
+function configurar(db,catalogo=null){cliente=db;unidades=catalogo}
 global.CpcDocumentoLeitura=Object.freeze({configurar,abrir,fechar,autorizado});
 })(window);
