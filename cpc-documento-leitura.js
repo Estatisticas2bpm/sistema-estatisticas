@@ -41,7 +41,25 @@ const rotulos=Object.freeze({
   observacoes:'Observações',data_infracao:'Data da infração',codigo_infracao:'Código da infração',
   descricao_snapshot:'Descrição da infração',valor_snapshot:'Valor registrado (R$)',
   registrado_em:'Data e hora do registro',tipo_abordagem:'Tipo de abordagem',
-  quantidade_pessoas:'Pessoas abordadas',pessoas:'Pessoas registradas'
+  quantidade_pessoas:'Pessoas abordadas',pessoas:'Pessoas registradas',
+  ativo:'Registro ativo',unidade_sigla:'Unidade',unidade_nome:'Nome da unidade',subunidade_operacional_id:'Identificador da subunidade operacional',
+  cia_unidade_apuracao:'Companhia de apuração',companhia:'Companhia',dia_semana:'Dia da semana',turno:'Turno',
+  status_atendimento:'Situação do atendimento',motivo_repressao:'Motivo da repressão',origem_acionamento:'Origem do acionamento',
+  origem_acionamento_detalhe:'Detalhe do acionamento',origem_ocorrencia:'Origem da ocorrência',origem_ocorrencia_detalhe:'Detalhe da origem',
+  tipo_nome:'Tipo de ocorrência',subtipo_nome:'Subtipo de ocorrência',fundamento_legal:'Fundamentação legal',tipo_id:'Código do tipo',subtipo_id:'Código do subtipo',
+  natureza:'Natureza',naturezas_meios:'Naturezas e meios',ppe_naturezas_originais:'Naturezas originais do PPE',
+  nome:'Nome',tipo:'Tipo',categoria:'Categoria',calibre:'Calibre',descricao:'Descrição',sexo:'Sexo',idade:'Idade',nacionalidade:'Nacionalidade',
+  vitima_tipo:'Tipo de vítima',vitima_sexo:'Sexo da vítima',vitima_idade:'Idade da vítima',vitima_nacionalidade:'Nacionalidade da vítima',
+  infrator_sexo:'Sexo do infrator',infrator_idade:'Idade do infrator',infrator_nacionalidade:'Nacionalidade do infrator',
+  vitimas_adicionais:'Vítimas adicionais',infratores_adicionais:'Infratores adicionais',envolvidos_adicionais:'Outros envolvidos',
+  armas_itens:'Armas registradas',municoes_itens:'Munições registradas',entorpecentes_itens:'Entorpecentes registrados',
+  armas:'Armas (registro legado)',municoes:'Munições (registro legado)',quantidade_armas:'Quantidade de armas',quantidade_municoes:'Quantidade de munições',
+  arma_branca:'Arma branca',quantidade_arma_branca:'Quantidade de armas brancas',balanca_precisao:'Balança de precisão',
+  entorpecentes:'Entorpecentes',cocaina:'Cocaína',pasta_base:'Pasta base',bens_subtraidos:'Bens subtraídos',itens_recuperados:'Itens recuperados',
+  veiculos_restricao:'Veículos com restrição',foragidos:'Foragidos localizados',orientacoes:'Orientações',numero_prisoes:'Prisões (registro histórico)',
+  local_entrega:'Local de apresentação / entrega',providencia_1:'Providência 1',providencia_2:'Providência 2',auto_resistencia:'Auto de resistência',
+  auto_resistencia_resultou_morte:'Auto de resistência resultou em morte',auto_infracao:'Auto de infração',quantidade_autos_infracao:'Quantidade de autos de infração',
+  escola_nome:'Escola',escola_id:'Identificador da escola',tatico_setorial:'Tático setorial',aisc:'AISC',sisc:'SISC',territorio_bairro:'Bairro territorial'
 });
 const tecnicos=new Set(['id','unidade_id','criado_por','atualizado_por','sync_id','sync_version','sync_origin',
   'sync_status','sync_error','last_synced_at','updated_at','criado_em','atualizado_em']);
@@ -52,26 +70,73 @@ const prioridade=['numero_bo','numero_tco','numero','documento_referencia','nume
 const historicos=new Set(['historico_resumido','detalhes','observacao','observacao_final','intercorrencias','observacoes',
   'alteracao_pessoal','alteracao_instalacoes','alteracao_material','outros_solicitacoes']);
 let cliente=null,unidades=null,versao=0,anteriorFoco=null,ativo=null,iniciado=false;
+const secoes=Object.freeze([
+  ['Identificação e atendimento',/^(numero(?:_bo|_tco|_sei|_tr|_documento)?$|tipo_registro|data(?:_|$)|hora(?:_|$)|dia_semana|turno|unidade(?:_|$)|subunidade(?:_|$)|cia_|companhia|ativo|status_|situacao|origem_|motivo_repressao|documento_referencia|registrado_em)/],
+  ['Naturezas e classificação',/^(ocorrencia$|crime(?:s|_|$)|natureza|ppe_naturezas|fundamento_legal|tipo_nome|subtipo_nome|tipo_id|subtipo_id)/],
+  ['Localização',/^(municipio|bairro|endereco|numero_endereco|latitude|longitude|territorio|aisc|sisc|setor|escola|localidade|local_ocorrencia|logradouro|cep)/],
+  ['Guarnição e efetivo',/^(vtr|viatura|comandante|motorista|patrulheiro|componente|guarnicao|efetivo|equipe|policial_responsavel|tatico_setorial)/],
+  ['Pessoas envolvidas',/^(vitima|infrator|envolvido|pessoa|autor|suspeito|testemunha|envolve_|envolvimento_)/],
+  ['Providências e resultados',/^(conducoes|numero_conduzidos|numero_prisoes|orientacoes|providencia|foragidos|local_entrega|auto_|quantidade_autos|disparo|materialidade|resultado|abordagem|tipo_abordagem|tipo_policiamento)/],
+  ['Apreensões e materiais',/^(armas?|munic|quantidade_arma|quantidade_munic|entorpecente|maconha|cocaina|pasta_base|crack|skank|balanca|apreens)/],
+  ['Bens e veículos',/^(bens|itens_recuperados|veiculos|patrimonio)/]
+]);
 function tituloCampo(chave){
-  return rotulos[chave]||chave.replaceAll('_',' ').replace(/^\w/,c=>c.toUpperCase());
+  return Object.hasOwn(rotulos,chave)?rotulos[chave]:String(chave).replaceAll('_',' ').replace(/^\w/,c=>c.toUpperCase());
 }
-function valor(v){
-  if(v===null||v===undefined||v===''||v==='__LEGADO_SEM_COORDENADA__')return 'Não informado';
+function vazio(v){return v===null||v===undefined||v===''||v==='__LEGADO_SEM_COORDENADA__'}
+function estruturado(k,v){
+  if(typeof v!=='string'||historicos.has(k)||!/^\s*[\[{]/.test(v))return v;
+  try{const r=JSON.parse(v);return r&&typeof r==='object'?r:v}catch(_){return v}
+}
+function valor(v,k){
+  if(vazio(v))return 'Não informado';
   if(typeof v==='boolean')return v?'Sim':'Não';
-  if(typeof v==='object')return JSON.stringify(v,null,2);
+  if(typeof v==='string'&&/^(?:data(?:_|$))/.test(k)&&/^\d{4}-\d{2}-\d{2}$/.test(v))return v.slice(8,10)+'/'+v.slice(5,7)+'/'+v.slice(0,4);
   return String(v);
 }
-function campo(k,v){
-  const formato=typeof v==='object'&&v!==null||String(v??'').includes('\n');
-  return '<div class="cpcDocCampo"><dt>'+esc(tituloCampo(k))+'</dt><dd'+(formato?' class="cpcDocMultilinha"':'')+'>'+esc(valor(v))+'</dd></div>';
+function renderValor(v,k){
+  v=estruturado(k,v);
+  if(Array.isArray(v)){
+    if(!v.length)return '<span class="cpcDocAusente">Nenhum registro</span>';
+    return '<ol class="cpcDocItens">'+v.map((item,i)=>'<li><div class="cpcDocItemTitulo">Item '+(i+1)+'</div>'+renderValor(item,k)+'</li>').join('')+'</ol>';
+  }
+  if(v&&typeof v==='object'){
+    const entradas=Object.entries(v);
+    if(!entradas.length)return '<span class="cpcDocAusente">Nenhum registro</span>';
+    return '<dl class="cpcDocSubcampos">'+entradas.map(([chave,x])=>campo(chave,x,true)).join('')+'</dl>';
+  }
+  return vazio(v)?'<span class="cpcDocAusente">Não informado</span>':esc(valor(v,k));
+}
+function campo(k,v,nested=false){
+  const estruturada=estruturado(k,v),longo=typeof estruturada==='object'&&estruturada!==null||String(v??'').includes('\n')||historicos.has(k)||String(v??'').length>180;
+  return '<div class="cpcDocCampo'+(longo?' cpcDocCampoLargo':'')+(nested?' cpcDocCampoInterno':'')+'"><dt>'+esc(tituloCampo(k))+'</dt><dd>'+renderValor(v,k)+'</dd></div>';
+}
+function entradas(registro){
+  return Object.entries(registro||{}).filter(([k])=>!tecnicos.has(k)&&!k.startsWith('sync_'))
+    .sort(([a],[b])=>{const ia=prioridade.indexOf(a),ib=prioridade.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)||a.localeCompare(b,'pt-BR')});
 }
 function campos(registro,selecionar){
-  return Object.entries(registro||{}).filter(([k,v])=>!tecnicos.has(k)&&!k.startsWith('sync_')&&selecionar(k,v)&&v!==null&&v!=='')
-    .sort(([a],[b])=>{const ia=prioridade.indexOf(a),ib=prioridade.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)||a.localeCompare(b,'pt-BR')})
-    .map(([k,v])=>campo(k,v)).join('');
+  return entradas(registro).filter(([k,v])=>selecionar(k,v)).map(([k,v])=>campo(k,v)).join('');
 }
 function grupo(nome,html){
-  return html?'<section class="cpcDocGrupo"><h4>'+esc(nome)+'</h4><dl>'+html+'</dl></section>':'';
+  return html?'<section class="cpcDocGrupo"><h4>'+esc(nome)+'</h4><dl class="cpcDocCampos">'+html+'</dl></section>':'';
+}
+function ficha(registro){
+  const grupos=secoes.map(([nome])=>({nome,campos:[]}));
+  const adicionais=[],historico=[],ausentes=[];
+  for(const [k,v] of entradas(registro)){
+    if(vazio(v)){ausentes.push(campo(k,v));continue}
+    if(historicos.has(k)){historico.push(campo(k,v));continue}
+    // Número do endereço é territorial, não identificação do BO.
+    const i=k==='numero_endereco'?2:secoes.findIndex(([,re])=>re.test(k));
+    (i<0?adicionais:grupos[i].campos).push(campo(k,v));
+  }
+  const u=Array.isArray(unidades)?unidades.find(x=>String(x.id)===String(registro.unidade_id)):null;
+  if(u&&!vazio(u.sigla)&&!registro.unidade_sigla)grupos[0].campos.unshift(campo('unidade_sigla',u.sigla));
+  return grupos.map(g=>grupo(g.nome,g.campos.join(''))).join('')+
+    grupo('Outras informações registradas',adicionais.join(''))+
+    grupo('Relato, histórico e observações',historico.join(''))+
+    (ausentes.length?'<details class="cpcDocAusentes"><summary>Campos sem preenchimento ('+ausentes.length+')</summary><dl class="cpcDocCampos">'+ausentes.join('')+'</dl></details>':'');
 }
 function autorizado(){
   const a=global.SistemaAuth;
@@ -91,7 +156,7 @@ function iniciar(){
     if($('cpcDocumentoLeitura')?.hidden)return;
     if(e.key==='Escape'){e.preventDefault();fechar();return}
     if(e.key!=='Tab')return;
-    const foco=[...$('cpcDocumentoLeitura').querySelectorAll('button:not([disabled]),a[href]')].filter(x=>!x.hidden);
+    const foco=[...$('cpcDocumentoLeitura').querySelectorAll('button:not([disabled]),a[href],summary,[tabindex="0"]')].filter(x=>!x.closest('[hidden]')&&(!x.closest('details:not([open])')||x.tagName==='SUMMARY'));
     if(!foco.length)return;
     const primeiro=foco[0],ultimo=foco[foco.length-1];
     if(e.shiftKey&&document.activeElement===primeiro){e.preventDefault();ultimo.focus()}
@@ -109,6 +174,8 @@ function fechar(){
   const el=$('cpcDocumentoLeitura');
   if(el){if(typeof el.close==='function'&&el.open)el.close();el.hidden=true}
   ativo=null;
+  if($('cpcDocConteudo'))$('cpcDocConteudo').innerHTML='';
+  if($('cpcDocIdentificacao'))$('cpcDocIdentificacao').textContent='';
   if(anteriorFoco?.isConnected)anteriorFoco.focus();
 }
 async function buscar(linha){
@@ -160,6 +227,7 @@ async function abrir(linha){
   $('cpcDocTitulo').textContent=tabelas[tabela]||'Registro documental';
   $('cpcDocIdentificacao').textContent=String(linha?.referencia||id||'');
   $('cpcDocConteudo').innerHTML='';
+  const corpo=$('cpcDocCorpo');if(corpo)corpo.scrollTop=0;
   $('cpcDocVinculo').hidden=true;
   mostrar('Consultando o registro com as permissões do usuário...');
   try{
@@ -169,15 +237,16 @@ async function abrir(linha){
     if(!autorizado())throw Error('O visualizador exige contexto CPC somente leitura.');
     const r=await buscar({origem_tabela:tabela,registro_id:id});
     if(token!==versao)return;
+    if(!autorizado())throw Error('Contexto de consulta alterado.');
     if(r.error)throw r.error;
     if(!r.data)throw Error('Registro não encontrado ou acesso não autorizado.');
     const doc=r.data;
     if(doc.id!==id)throw Error('Identificador de origem não corresponde ao registro.');
+    const numero=doc.numero_bo||doc.numero_tco||doc.numero_tr||doc.numero_documento||doc.documento_referencia||doc.numero_sei||doc.numero;
+    if(numero)$('cpcDocIdentificacao').textContent=(tabela==='ocorrencias'?'BO · ':tabela==='tcos'?'TCO · ':'Registro · ')+String(numero);
     ativo={...linha,ocorrencia_id:doc.ocorrencia_id||linha.ocorrencia_id,
       servico_id:doc.servico_id||linha.servico_id};
-    const resumo=campos(doc,k=>!historicos.has(k));
-    const historico=campos(doc,k=>historicos.has(k));
-    $('cpcDocConteudo').innerHTML=grupo('Informações cadastradas',resumo)+grupo('Relato, histórico e observações',historico)+
+    $('cpcDocConteudo').innerHTML=ficha(doc)+
       '<div id="cpcDocVinculos" aria-live="polite"></div><p class="cpcDocNota">Este visualizador mostra os dados salvos no SIE-CPC. O PDF original somente poderá ser aberto quando houver arquivo efetivamente armazenado e acesso autorizado. Nenhum PDF é presumido a partir do número do BO.</p>';
     const vinculo=ativo.ocorrencia_id||ativo.servico_id;
     if(uuid(vinculo)&&vinculo!==id){

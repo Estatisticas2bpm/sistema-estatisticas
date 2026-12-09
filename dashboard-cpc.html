@@ -83,23 +83,35 @@ main{width:min(1440px,96%);margin:-31px auto 45px}.panel{background:#fff;border:
 .cpcOrigemVerDocumento:hover{background:#d9efff}
 .cpcOrigemVerDocumento:focus-visible,.cpcDocFechar:focus-visible,.cpcDocVinculo:focus-visible{outline:3px solid #2a79a9;outline-offset:2px}
 .cpcDocOverlay[hidden]{display:none!important}
-.cpcDocOverlay{position:fixed;inset:0;z-index:20000;background:rgba(4,21,38,.77);display:flex;align-items:center;justify-content:center;padding:16px}
-.cpcDocJanela{background:#fff;border-radius:15px;width:min(100%,990px);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;box-shadow:0 16px 60px #0005;overflow:hidden}
-.cpcDocTopo{padding:19px 22px;background:#092b4b;color:#fff;display:flex;align-items:start;justify-content:space-between;gap:14px}
-.cpcDocTopo h3{margin:3px 0 6px;font-size:20px}.cpcDocTopo small{color:#bdd8ea;overflow-wrap:anywhere}
-.cpcDocFechar{background:#fff;color:#0b3d64;border:0;border-radius:8px;padding:9px 12px;cursor:pointer;font-weight:800;flex-shrink:0}
-.cpcDocCorpo{padding:18px 22px;overflow:auto;overscroll-behavior:contain}
-.cpcDocStatus{font-size:12px;color:#255578;background:#eff7fd;border:1px solid #c9e1f2;border-radius:8px;padding:9px 11px;margin:0 0 12px}
+.cpcDocOverlay{position:fixed;inset:0;z-index:20000;background:rgba(4,21,38,.78);display:flex;align-items:center;justify-content:center;padding:20px}
+.cpcDocJanela{background:#f2f6fa;border-radius:18px;width:min(100%,1160px);max-height:calc(100dvh - 40px);display:flex;flex-direction:column;box-shadow:0 20px 70px #0006;overflow:hidden;border:1px solid #d4e1ec}
+.cpcDocTopo{padding:22px 28px;background:linear-gradient(110deg,#092b4b,#174f73);color:#fff;display:flex;align-items:start;justify-content:space-between;gap:16px}
+.cpcDocTopo h3{margin:7px 0 8px;font-size:clamp(18px,2vw,24px);line-height:1.25}.cpcDocTopo small{color:#d1e5f1;overflow-wrap:anywhere;font-size:11px;letter-spacing:.04em}
+#cpcDocIdentificacao{display:block;font-size:15px;font-weight:750;color:#fff;letter-spacing:0}
+.cpcDocFechar{background:#fff;color:#0b3d64;border:0;border-radius:9px;padding:10px 14px;cursor:pointer;font-weight:800;flex-shrink:0}
+.cpcDocCorpo{padding:20px 28px 28px;overflow:auto;overscroll-behavior:contain;min-height:0}
+.cpcDocStatus{font-size:12px;color:#255578;background:#e8f3fb;border:1px solid #c9e1f2;border-radius:9px;padding:11px 14px;margin:0 0 16px}
 .cpcDocErro{color:#912f2f;background:#fff2f2;border-color:#efc5c5}
-.cpcDocGrupo{margin:16px 0 20px}.cpcDocGrupo h4{font-size:14px;margin:0 0 10px;color:#103c60;border-bottom:1px solid #d7e4ef;padding-bottom:7px}
-.cpcDocGrupo dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0}
-.cpcDocCampo{min-width:0;background:#f7fafc;border:1px solid #e1eaf2;border-radius:8px;padding:10px 12px}
-.cpcDocCampo dt{font-size:11px;color:#52697c;font-weight:800;margin-bottom:5px}
-.cpcDocCampo dd{font-size:13px;line-height:1.55;color:#1a3045;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.cpcDocMultilinha{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap!important}
-.cpcDocNota{font-size:12px;color:#5c6f80;line-height:1.55;margin:15px 0}
-.cpcDocVinculo{border:1px solid #a7cde6;border-radius:8px;background:#e7f4ff;color:#135782;padding:10px 13px;font-weight:800;cursor:pointer;margin-bottom:8px}
-@media(max-width:700px){.cpcDocOverlay{padding:0}.cpcDocJanela{height:100dvh;max-height:100dvh;border-radius:0}.cpcDocTopo{padding:15px}.cpcDocCorpo{padding:12px}.cpcDocGrupo dl{grid-template-columns:1fr}}
+.cpcDocGrupo{margin:0 0 16px;background:#fff;border:1px solid #dce6ef;border-radius:13px;padding:17px 19px;box-shadow:0 2px 9px #16375407}
+.cpcDocGrupo h4{font-size:15px;margin:0 0 13px;color:#103c60;border-bottom:1px solid #dbe7ef;padding:0 0 10px 10px;border-left:3px solid #28668e;line-height:1.4}
+.cpcDocCampos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;margin:0}
+.cpcDocCampo{min-width:0;padding:10px 2px;border-bottom:1px solid #eaf0f5}
+.cpcDocCampoLargo{grid-column:1/-1}
+.cpcDocCampo dt{font-size:12px;color:#50677a;font-weight:750;margin-bottom:5px;overflow-wrap:anywhere}
+.cpcDocCampo dd{font-size:14px;line-height:1.65;color:#1a3045;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.cpcDocAusente{color:#60778a;font-size:13px}
+.cpcDocItens{display:grid;gap:10px;margin:4px 0 0;padding:0;list-style:none}
+.cpcDocItens>li{background:#f5f9fc;border:1px solid #dce7ef;border-radius:10px;padding:12px 14px;min-width:0}
+.cpcDocItemTitulo{font-size:11px;color:#1d5276;font-weight:800;text-transform:uppercase;letter-spacing:.06em;padding-bottom:6px}
+.cpcDocSubcampos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;margin:0}
+.cpcDocCampoInterno{padding:7px 0}.cpcDocCampoInterno dt{font-size:11px}.cpcDocCampoInterno dd{font-size:13px}
+.cpcDocAusentes{margin:0 0 16px;background:#fff;border:1px solid #dce6ef;border-radius:12px;padding:13px 17px}
+.cpcDocAusentes summary{cursor:pointer;font-weight:750;color:#345870;font-size:13px;padding:3px 0}
+.cpcDocAusentes[open] summary{margin-bottom:10px;border-bottom:1px solid #dce6ef;padding-bottom:10px}
+.cpcDocNota{font-size:12px;color:#4d6477;line-height:1.6;margin:15px 0}
+.cpcDocVinculo{border:1px solid #a7cde6;border-radius:9px;background:#e7f4ff;color:#135782;padding:11px 14px;font-weight:800;cursor:pointer;margin-bottom:8px}
+.cpcDocCorpo:focus-visible,.cpcDocAusentes summary:focus-visible{outline:3px solid #327ca9;outline-offset:2px}
+@media(max-width:700px){.cpcDocOverlay{padding:0}.cpcDocJanela{height:100dvh;max-height:100dvh;border-radius:0}.cpcDocTopo{padding:15px}.cpcDocCorpo{padding:12px}.cpcDocGrupo{padding:13px}.cpcDocCampos,.cpcDocSubcampos{grid-template-columns:1fr}.cpcDocItens>li{padding:10px}.cpcDocCampo dd{font-size:13px}}
 
 
 .cpcNavIntegrado{width:min(1440px,96%);margin:0 auto 15px;display:flex;gap:8px;flex-wrap:wrap}
@@ -170,7 +182,7 @@ main{width:min(1440px,96%);margin:-31px auto 45px}.panel{background:#fff;border:
 #cpcAnaliseRecuperacao[hidden]{display:none!important}
 </style>
 <script src="naturezas-estatisticas.js?v=20261125-consolidacao1"></script><script src="auth-config.js"></script>
-<script src="auth-guard.js"></script><script src="estatistica-indicadores.js?v=20261012-1"></script><script src="cipa-home.js?v=20261012-rastreabilidade3"></script><script src="cipg-home.js?v=20261012-rastreabilidade3"></script><script src="cpc-rastreabilidade.js?v=20261014-documento1"></script><script src="cpc-detalhamento-origem.js?v=20261208-origem3"></script><script src="cpc-documento-leitura.js?v=20261208-documento3"></script><script src="cpc-indicadores-dashboard.js?v=20261208-indicadores2"></script><script src="cpc-analise-integrada.js?v=20261208-executivo1"></script><script src="cpc-indicadores-origem.js?v=20261208-1"></script><script src="indicadores-origem-envolvimento.js?v=20261106-1"></script>
+<script src="auth-guard.js"></script><script src="estatistica-indicadores.js?v=20261012-1"></script><script src="cipa-home.js?v=20261012-rastreabilidade3"></script><script src="cipg-home.js?v=20261012-rastreabilidade3"></script><script src="cpc-rastreabilidade.js?v=20261014-documento1"></script><script src="cpc-detalhamento-origem.js?v=20261208-origem3"></script><script src="cpc-documento-leitura.js?v=20261209-ficha1"></script><script src="cpc-indicadores-dashboard.js?v=20261208-indicadores2"></script><script src="cpc-analise-integrada.js?v=20261208-executivo1"></script><script src="cpc-indicadores-origem.js?v=20261208-1"></script><script src="indicadores-origem-envolvimento.js?v=20261106-1"></script>
 </head>
 <body>
 <div id="loading" class="loading">Carregando central executiva do CPC...</div>
@@ -327,7 +339,7 @@ main{width:min(1440px,96%);margin:-31px auto 45px}.panel{background:#fff;border:
       </div>
       <button id="cpcDocFechar" class="cpcDocFechar" type="button">Fechar ✕</button>
     </div>
-    <div class="cpcDocCorpo" tabindex="0">
+    <div id="cpcDocCorpo" class="cpcDocCorpo" tabindex="0">
       <p id="cpcDocStatus" class="cpcDocStatus" role="status" aria-live="polite"></p>
       <div id="cpcDocConteudo"></div>
       <button id="cpcDocVinculo" class="cpcDocVinculo" type="button" hidden>Abrir registro vinculado</button>
