@@ -71,7 +71,7 @@ const historicos=new Set(['historico_resumido','detalhes','observacao','observac
   'alteracao_pessoal','alteracao_instalacoes','alteracao_material','outros_solicitacoes']);
 let cliente=null,unidades=null,versao=0,anteriorFoco=null,ativo=null,iniciado=false;
 const secoes=Object.freeze([
-  ['Identificação e atendimento',/^(numero(?:_bo|_tco|_sei|_tr|_documento)?|tipo_registro|data(?:_|$)|hora(?:_|$)|dia_semana|turno|unidade(?:_|$)|subunidade(?:_|$)|cia_|companhia|ativo|status_|situacao|origem_|motivo_repressao|documento_referencia|registrado_em)/],
+  ['Identificação e atendimento',/^(numero(?:_bo|_tco|_sei|_tr|_documento)?$|tipo_registro|data(?:_|$)|hora(?:_|$)|dia_semana|turno|unidade(?:_|$)|subunidade(?:_|$)|cia_|companhia|ativo|status_|situacao|origem_|motivo_repressao|documento_referencia|registrado_em)/],
   ['Naturezas e classificação',/^(ocorrencia$|crime(?:s|_|$)|natureza|ppe_naturezas|fundamento_legal|tipo_nome|subtipo_nome|tipo_id|subtipo_id)/],
   ['Localização',/^(municipio|bairro|endereco|numero_endereco|latitude|longitude|territorio|aisc|sisc|setor|escola|localidade|local_ocorrencia|logradouro|cep)/],
   ['Guarnição e efetivo',/^(vtr|viatura|comandante|motorista|patrulheiro|componente|guarnicao|efetivo|equipe|policial_responsavel|tatico_setorial)/],
