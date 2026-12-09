@@ -429,3 +429,12 @@ A branch documental permanece protegida, separada da main e com gatilhos de publ
 [CI 48149391866](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/48149391866): 134 arquivos de teste executados, zero falhas, validação de sintaxe aprovada. Testes sintéticos cobrem a exibição dos seis cards, a nomenclatura, a abertura dos BOs de origem, os totais e o comparativo; ainda não houve verificação visual em navegador autenticado ou homologação pelo responsável. **Estado:** implementação e testes automatizados aprovados em desenvolvimento, PR em rascunho, integração à main e publicação pendentes de autorização. Sem alteração no Supabase, permissões, workflows ou produção. Próximo passo: integrar e publicar após autorização, conferir CI oficial e homologar visual e funcionalmente. A pausa nas demais regularizações definida no checkpoint anterior permanece vigente. O progresso global continua pendente de atualização.
 
 As duas branches permanecem protegidas e a configuração documental foi conferida. Registro exclusivamente documental e sanitizado.
+
+
+### Integração e publicação do refinamento visual CPC — 09/12/2026
+
+**Checkpoint documental 2026-12-09.1.** Após autorização expressa de publicação, o [PR #161](https://github.com/Estatisticas2bpm/sistema-estatisticas/pull/161) foi integrado à main protegida no commit `b70e19aba2ef209f5b20c43a70a4ebe001ff5c7e`. Conferência do commit confirmou exclusivamente os cinco arquivos previstos. [CI oficial 48305496868](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/48305496868): 134 arquivos de teste executados, zero falhas; validações de sintaxe e regressão aprovadas. [Publicação 48305496295](https://github.com/Estatisticas2bpm/sistema-estatisticas/actions/runs/48305496295): Publicação confirmada com sucesso.
+
+Alterações limitadas às análises completas do CPC, conforme escopo do checkpoint anterior. Preservados os dados, permissões, cálculos de conduções, rastreabilidade, carregamento automático, filtros e demais painéis. Nenhuma migração ou alteração de infraestrutura realizada. Homologação visual e funcional no navegador autenticado pendente, inclusive responsividade e abertura de BOs de origem. As demais regularizações de segurança e IA permanecem suspensas conforme decisão do responsável; progresso global ainda não recalculado.
+
+As duas branches permanecem protegidas; conferidos os workflows, a separação documental e a ausência de PR documental para main. Registro exclusivamente documental e sanitizado.
