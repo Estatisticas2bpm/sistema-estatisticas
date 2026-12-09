@@ -36,6 +36,6 @@ const linhasCmd=dados.linhas.filter(x=>x.indicadores.includes(cmd('SGT TESTE —
 assert.equal(linhasCmd.length,2);
 assert.equal(linhasCmd.every(x=>x.unidade==='2º BPM'&&x.quantidade===1),true);
 assert.equal(transito.naturezas_itens.length,2);
-assert.match(painel,/cpc-analise-integrada\.js\?v=20261208-automatica1/);
+assert.match(painel,/cpc-analise-integrada\.js\?v=20261208-executivo1/);
 assert.match(painel,/unidade operacional registrada na ocorrência \(não lotação funcional\)/);
 console.log('PASS: CPC — naturezas consolidadas, BO único por categoria, unidades e subunidades, homônimos separados e rastreabilidade.');

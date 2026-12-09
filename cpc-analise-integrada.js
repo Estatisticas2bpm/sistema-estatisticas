@@ -120,10 +120,9 @@ function faixa(v){
   return n<12?'0–11 anos':n<18?'12–17 anos':n<30?'18–29 anos':n<45?'30–44 anos':n<60?'45–59 anos':'60 anos ou mais';
 }
 function sumarizar(registros){
-  const out={total:registros.length,conducoes:0,prisoes:0,veiculos:0,armas:0,municoes:0,drogas:0,foragidos:0,bens:0};
+  const out={total:registros.length,conducoes:0,veiculos:0,armas:0,municoes:0,drogas:0,foragidos:0,bens:0};
   registros.forEach(o=>{
     out.conducoes+=inteiro(o.conducoes_operacionais);
-    out.prisoes+=inteiro(o.numero_prisoes);
     out.veiculos+=inteiro(o.veiculos_recuperados);
     out.foragidos+=inteiro(o.foragidos);
     const itens=(campo,legado)=>Array.isArray(o[campo])&&o[campo].length?o[campo].reduce((s,i)=>s+inteiro(i.quantidade),0):inteiro(o[legado]);
@@ -186,8 +185,7 @@ function gerarGrupos(registros){
       somar('Dia e turno · '+d+' · '+turno,o);
     }
     const medidas=[
-      ['Conduções operacionais',inteiro(o.conducoes_operacionais)],
-      ['Prisões informadas',inteiro(o.numero_prisoes)],
+      ['Conduções',inteiro(o.conducoes_operacionais)],
       ['Veículos recuperados',inteiro(o.veiculos_recuperados)],
       ['Foragidos localizados',inteiro(o.foragidos)]
     ];
@@ -273,12 +271,19 @@ function abrirIndicador(indicador){
   global.CpcDetalhamentoOrigem?.abrir('ANALISE',indicador);
 }
 function cards(totais){
-  const spec=[['Conduções operacionais','Conduções operacionais'],['Prisões informadas','Prisões informadas'],['Veículos recuperados','Veículos recuperados'],
-    ['Foragidos localizados','Foragidos localizados'],['Armas registradas','Armas registradas'],
-    ['Munições registradas','Munições registradas'],['Ocorrências com entorpecentes','Ocorrências com entorpecentes']];
-  $('cpcAnaliseProdutividade').innerHTML=spec.map(([rotulo,k])=>
-    '<button type="button" class="cpcAnaliseCartao" data-analise-indicador="'+esc(k)+'"><small>'+esc(rotulo)+'</small>'+
-    '<strong>'+fmt(totais.get(k)||0)+'</strong><span>Consultar BOs de origem ↗</span></button>').join('');
+  const spec=[
+    ['Conduções','Pessoas conduzidas','M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0-4 0 M16 11h6 M19 8l3 3-3 3'],
+    ['Veículos recuperados','Veículos','M3 17v-5l2-5h14l2 5v5 M3 12h18 M5 17v2 M19 17v2 M7 15h.01 M17 15h.01'],
+    ['Armas registradas','Quantidade de armas','M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z M9 12l2 2 4-4'],
+    ['Munições registradas','Quantidade de munições','M6 5h12l3 4v11H3V9z M3 9h18 M9 13h6'],
+    ['Ocorrências com entorpecentes','BOs distintos','M8 3h8v4l4 4v9H4v-9l4-4z M8 7h8 M9 14h6'],
+    ['Foragidos localizados','Pessoas localizadas','M10 6a4 4 0 1 0 8 0 4 4 0 0 0-8 0 M3 21v-3a5 5 0 0 1 5-5h6 M19 15v6 M16 18h6']
+  ];
+  $('cpcAnaliseProdutividade').innerHTML=spec.map(([rotulo,unidade,icone])=>
+    '<button type="button" class="cpcAnaliseCartao" data-analise-indicador="'+esc(rotulo)+'">'+
+    '<span class="cpcAnaliseCardTopo"><small>'+esc(rotulo)+'</small><span class="cpcAnaliseIcone" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+icone+'"/></svg></span></span>'+
+    '<strong>'+fmt(totais.get(rotulo)||0)+'</strong><span class="cpcAnaliseUnidade">'+esc(unidade)+'</span>'+
+    '<span class="cpcAnaliseLink">Consultar BOs de origem <span aria-hidden="true">→</span></span></button>').join('');
 }
 function render(registros,escopo,esperado){
   linhas=registros;
@@ -303,7 +308,7 @@ function render(registros,escopo,esperado){
   });
   $('cpcAnaliseEscopo').textContent=escopo;
   $('cpcAnaliseTotal').innerHTML='<button type="button" class="cpcValorOrigem" data-analise-indicador="BOs cadastrados">'+fmt(calculado.total)+'</button>';
-  $('cpcAnaliseStatus').textContent='Análise detalhada de '+fmt(calculado.total)+' BO(s) autorizados, com as mesmas datas e filtros selecionados. Os indicadores de pessoas representam pessoas registradas; os de materiais representam quantidades, não documentos.';
+  $('cpcAnaliseStatus').textContent='Indicadores calculados sobre os BOs autorizados pelos filtros. Pessoas e materiais são contabilizados por quantidade; ocorrências, por documento.';
   const alerta=$('cpcAnaliseConferencia');
   alerta.hidden=esperado===null||esperado===calculado.total;
   alerta.textContent=alerta.hidden?'':'Atenção: a consulta detalhada retornou '+fmt(calculado.total)+' BO(s), enquanto o resumo executivo apresenta '+fmt(esperado)+'. Os contratos de filtros podem ter critérios distintos; não trate os dois números como equivalentes até a conferência.';
@@ -384,7 +389,7 @@ async function comparar(){
     const ids=hierarquiaIds(a.p_unidade_id,config.unidades);
     const anteriorFiltrado=r.data.filter(o=>filtro(o,a,ids));
     const atual=sumarizar(linhas),antes=sumarizar(anteriorFiltrado);
-    const metadados=[['BOs cadastrados','total'],['Conduções operacionais','conducoes'],['Prisões informadas','prisoes'],
+    const metadados=[['BOs cadastrados','total'],['Conduções','conducoes'],
       ['Veículos recuperados','veiculos'],['Foragidos localizados','foragidos'],
       ['Armas registradas','armas'],['Munições registradas','municoes'],
       ['Ocorrências com entorpecentes','drogas'],['Bens subtraídos','bens']];
