@@ -16,7 +16,7 @@ function modelo(comCipa){
     'resultadoOrientacao','campoQtdOrientacao','orientacoes',
     'resultadoVeiculo','campoQtdVeiculo','veiculosRecuperados',
     'resultadoOutro','campoOutroResultado','outroResultadoDescricao'];
-  if(comCipa)ids.push('resultadoInformativo','statusInformativoCipa');
+  if(comCipa)ids.push('resultadoInformativo','statusInformativoCipa','resultadoProcedimentosCipa','resultadoEducacaoCipa');
   const elementos=Object.fromEntries(ids.map(id=>[id,{
     id,checked:false,hidden:false,required:false,value:'',textContent:'',type:['numeroConduzidos','orientacoes','veiculosRecuperados'].includes(id)?'number':'text',listeners:[],
     addEventListener(ev,fn){if(ev==='change')this.listeners.push(fn)},
@@ -80,10 +80,41 @@ assert.deepEqual(outros.providencias(),['CONDUÇÃO']);
 
 assert.match(rota,/if\(ehCipaCadastro\)\{\s*\/\/ BO meramente informativo/);
 assert.match(rota,/id="resultadoInformativo"/);
-assert.match(rota,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
+assert.match(rota,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
 assert.match(rota,/resultadoOutroBase\+'<label class="resultado-opcao">/);
 assert.match(base,/if \(resultadoInformativoCipa\) resultadoInformativoCipa\.checked = false;/);
-assert.match(base,/resultadoInformativoCipa\?\.checked && configuracaoResultados\.some/);
+assert.match(base,/resultadoInformativoCipa\?\.checked && \(configuracaoResultados\.some/);
+assert.match(base,/resultadosAdicionaisCipa\.some\(campo => campo\.checked\)/);
+assert.match(rota,/id="resultadoProcedimentosCipa"/);
+assert.match(rota,/id="resultadoEducacaoCipa"/);
+const ambiental=modelo(true);
+ambiental.change('resultadoProcedimentosCipa',true);
+ambiental.change('resultadoEducacaoCipa',true);
+ambiental.change('resultadoOrientacao',true);
+assert.equal(ambiental.e.resultadoProcedimentosCipa.checked,true);
+assert.equal(ambiental.e.resultadoEducacaoCipa.checked,true);
+assert.deepEqual(ambiental.providencias(),['ORIENTAÇÃO']);
+ambiental.change('resultadoInformativo',true);
+assert.equal(ambiental.e.resultadoProcedimentosCipa.checked,false);
+assert.equal(ambiental.e.resultadoEducacaoCipa.checked,false);
+ambiental.change('resultadoEducacaoCipa',true);
+assert.equal(ambiental.e.resultadoInformativo.checked,false);
+assert.match(base,/resultadosAdicionaisCipa\.forEach\(campo => \{ campo\.checked = false; \}\);\s*limparIndicadoresPdf\(\)/);
+const modulo=fs.readFileSync(path.join(root,'cipa-cadastro.js'),'utf8');
+const inicio=modulo.indexOf('  function dadosResultadosCipa(){');
+const fim=modulo.indexOf('  async function validarResultados(){');
+assert.ok(inicio>=0 && fim>inicio);
+const contexto={ $:id=>ambiental.e[id]||null };
+vm.createContext(contexto);
+vm.runInContext(modulo.slice(inicio,fim),contexto);
+vm.runInContext('restaurarResultadosCipa({resultado_procedimento_administrativo:true,resultado_educacao_ambiental:true})',contexto);
+assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(dadosResultadosCipa())',contexto)),{resultado_procedimento_administrativo:true,resultado_educacao_ambiental:true});
+vm.runInContext('restaurarResultadosCipa({})',contexto);
+assert.equal(ambiental.e.resultadoProcedimentosCipa.checked,false);
+assert.equal(ambiental.e.resultadoEducacaoCipa.checked,false);
+assert.match(modulo,/return \{\.\.\.dadosResultadosCipa\(\),ppe_original:null/);
+assert.match(modulo,/restaurarResultadosCipa\(b\);resultadosCarregados=true/);
+assert.match(rota,/await window\.CipaCadastro\.validarResultados\(\)/);
 assert.match(base,/providencia_1: providenciasSelecionadas\[0\] \|\| null/);
 assert.match(base,/providencia_2: providenciasSelecionadas\[1\] \|\| null/);
 assert.match(base,/numero_conduzidos: document\.getElementById\("resultadoConducao"\)\.checked/);

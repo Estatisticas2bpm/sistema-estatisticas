@@ -89,13 +89,13 @@
       // Não alterar o formulário das outras unidades do CPC.
       const resultadoOutroBase='<label class="resultado-opcao"><input id="resultadoOutro" type="checkbox"> Outro resultado</label>';
       if(!html.includes(resultadoOutroBase))throw new Error('Não foi possível adicionar Informativo: estrutura dos resultados mudou.');
-      html=html.replace(resultadoOutroBase,resultadoOutroBase+'<label class="resultado-opcao"><input id="resultadoInformativo" type="checkbox" aria-describedby="statusInformativoCipa"> Informativo</label>');
+      html=html.replace(resultadoOutroBase,resultadoOutroBase+'<label class="resultado-opcao"><input id="resultadoInformativo" type="checkbox" aria-describedby="statusInformativoCipa"> Informativo</label><label class="resultado-opcao"><input id="resultadoProcedimentosCipa" type="checkbox"> Procedimentos administrativos</label><label class="resultado-opcao"><input id="resultadoEducacaoCipa" type="checkbox"> Educação ambiental</label>');
       html=html.replace(
         'Marque somente os resultados que ocorreram neste atendimento.</small>',
-        'Marque somente os resultados que ocorreram neste atendimento. <span id="statusInformativoCipa">Informativo: BO apenas para registro, sem infração criminal ou administrativa constatada. Não pode ser combinado com os demais resultados.</span></small>'
+        'Marque somente os resultados que ocorreram neste atendimento. <span id="statusInformativoCipa">Informativo: BO apenas para registro, sem infração criminal ou administrativa constatada. Não pode ser combinado com os demais resultados. Procedimentos administrativos e Educação ambiental podem ser marcados juntos; informe os detalhes ambientais abaixo quando disponíveis.</span></small>'
       );
       html=html.replace('</style>',
-        '.resultados-grid:has(#resultadoInformativo){grid-template-columns:repeat(5,minmax(0,1fr))}\n'+
+        '.resultados-grid:has(#resultadoInformativo){grid-template-columns:repeat(4,minmax(0,1fr))}\n'+
         '@media(max-width:900px){.resultados-grid:has(#resultadoInformativo){grid-template-columns:repeat(2,minmax(0,1fr))}}\n'+
         '@media(max-width:600px){.resultados-grid:has(#resultadoInformativo){grid-template-columns:1fr}}\n</style>');
       // A data operacional exibida para a CIPA é a data da elaboração do PPE,
@@ -150,7 +150,7 @@
       );
       html=html.replace(
         '      if (!validarFormularioPrincipal()) return;',
-        '      if (!validarFormularioPrincipal()) return;\n      if (window.CipaCadastro?.validarTco && !window.CipaCadastro.validarTco()) return mostrarErroCampo("cipaNumeroTco","Informe o número do TCO quando selecionar Sim.");'
+        '      if (!validarFormularioPrincipal()) return;\n      if (!window.CipaCadastro?.validarResultados || !await window.CipaCadastro.validarResultados()) return mostrarErroCampo("resultadoProcedimentosCipa","Não foi possível validar os resultados ambientais. Aguarde o carregamento ou reabra o cadastro antes de salvar.");\n      if (window.CipaCadastro?.validarTco && !window.CipaCadastro.validarTco()) return mostrarErroCampo("cipaNumeroTco","Informe o número do TCO quando selecionar Sim.");'
       );
       // Após o formulário comum ser preenchido, aplicar o catálogo próprio da CIPA.
       // Antes disso, o preenchimento genérico poderia sobrescrever a natureza ambiental.
@@ -160,7 +160,7 @@
       );
       html=html.replace(
         '</body>',
-        '<script src="cipa-extrator.js?v=20261008-2"><\/script><script src="cipa-regras-ppe.js?v=20261008-2"><\/script><script src="cipa-cadastro.js?v=20261008-9"><\/script></body>'
+        '<script src="cipa-extrator.js?v=20261008-2"><\/script><script src="cipa-regras-ppe.js?v=20261008-2"><\/script><script src="cipa-cadastro.js?v=20261210-resultados1"><\/script></body>'
       );
     }
 
