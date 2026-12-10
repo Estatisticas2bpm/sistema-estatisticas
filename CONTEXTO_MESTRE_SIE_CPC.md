@@ -1,6 +1,6 @@
 # CONTEXTO MESTRE — SIE-CPC / PMRR
 
-**Levantamento-base em:** 07/12/2026. **Última atualização verificada:** 08/12/2026. **Escopo:** Sistema Integrado de Estatísticas Operacionais do Comando de Policiamento da Capital (SIE-CPC). **Repositório:** [Estatisticas2bpm/sistema-estatisticas](https://github.com/Estatisticas2bpm/sistema-estatisticas).
+**Levantamento-base em:** 07/12/2026. **Última atualização verificada:** 10/12/2026. **Escopo:** Sistema Integrado de Estatísticas Operacionais do Comando de Policiamento da Capital (SIE-CPC). **Repositório:** [Estatisticas2bpm/sistema-estatisticas](https://github.com/Estatisticas2bpm/sistema-estatisticas).
 
 > **Fonte oficial e permanente de continuidade, decisão institucional de 07/12/2026:** o documento reside **exclusivamente** na branch `docs/contexto-mestre-sie-cpc-20261207`. **Não precisa e não deve ser integrado à `main`** nesta política. O ChatGPT está permanentemente autorizado a atualizar *somente este arquivo Markdown* nessa branch quando houver mudanças relevantes durante interações com o projeto, verificando gravação e informando o commit. Isso não constitui monitoramento nem trabalho em segundo plano.
 >
@@ -449,3 +449,14 @@ As duas branches permanecem protegidas; conferidos os workflows, a separação d
 Testes sintéticos cobrem apresentação de objetos, listas, JSON serializado válido, campos adicionais, valores ausentes, zero e falso, preservação do histórico, escape HTML, acesso e resposta após alteração de autorização. A homologação visual e funcional no navegador autenticado permanece pendente; o visualizador exibe os dados disponibilizados pelas consultas autorizadas, não substitui o PDF original e não comprova disponibilidade de todos os dados do BO. Nenhuma migração, alteração de permissões ou infraestrutura executada. As demais regularizações e IA continuam suspensas por decisão anterior. Progresso global pendente de revisão.
 
 As branches principal e documental permanecem protegidas, com workflows conferidos e sem PR documental aberto para main; atualização exclusivamente documental, sanitizada.
+
+
+### Resultados do atendimento da CIPA — 10/12/2026
+
+**Checkpoint documental 2026-12-10.1.** O responsável autorizou a criação de duas opções de resultado do atendimento, a partir de solicitação da unidade: Procedimentos administrativos e Educação ambiental. Implementação preparada em branch isolada, [PR #163](https://github.com/Estatisticas2bpm/sistema-estatisticas/pull/163), commit `f62215825c87007d525002e5b1f3a0cc3a130211`. Cinco arquivos alterados; comparação com main confirmou o escopo. As duas opções são independentes e exclusivas da CIPA, podem coexistir com outros resultados não informativos, são incompatíveis com Informativo e são limpas na importação de novo PDF. Mantidos os campos específicos de detalhamento ambiental. A persistência proposta usa duas colunas booleanas independentes e nullable na tabela ambiental existente, preservando a distinção de registros históricos não classificados. Preparado SQL de proposta, não registrado como migração nem aplicado. O cadastro verifica a disponibilidade das colunas antes da gravação do PPE principal e restaura as marcações ao editar. Não inferir resultados a partir dos registros históricos nem criar contagens de documentos fictícias.
+
+**Validação:** teste de contrato ampliado para as marcações, exclusividade do Informativo, restauração de estados e persistência proposta. Execução de CI observada: 48583061901: completed/success. Não há evidência de teste integrado no banco, homologação de usuário ou validação em produção. O PR permanece em rascunho; sem merge, publicação ou migração. O SQL é apenas proposta, pois o ambiente de desenvolvimento não dispõe da CLI Supabase para gerar a migração versionada. Indicadores nos painéis e relatórios específicos não foram modificados.
+
+**Próxima etapa:** verificar CI e regressões, preparar migração versionada em ambiente isolado e homologar persistência/edição e coexistência das opções. Submeter migração e integração/publicação à autorização expressa; verificar schema e acesso antes de publicar. Nenhuma mudança na main ou no banco de produção. As pendências de segurança, IA e homologação global permanecem no estado anterior. Percentual global não recalculado.
+
+Repositório público, conteúdo deste registro sanitizado; main e branch documental confirmadas protegidas. Conferido o único workflow da branch documental, restrito a push na main e PR para main; branch documental permanece independente. Registro exclusivamente documental.
