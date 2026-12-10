@@ -336,8 +336,31 @@
       documento_origem:referencia||null
     };
   }
+  // Resultados independentes dos documentos: não inferir marcações históricas.
+  let resultadosCarregados=!new URLSearchParams(location.search).get('id');
+  function dadosResultadosCipa(){
+    return {
+      resultado_procedimento_administrativo:$('resultadoProcedimentosCipa').checked,
+      resultado_educacao_ambiental:$('resultadoEducacaoCipa').checked
+    };
+  }
+  function restaurarResultadosCipa(base){
+    $('resultadoProcedimentosCipa').checked=base.resultado_procedimento_administrativo===true;
+    $('resultadoEducacaoCipa').checked=base.resultado_educacao_ambiental===true;
+    if($('resultadoInformativo')?.checked && ($('resultadoProcedimentosCipa').checked || $('resultadoEducacaoCipa').checked)){
+      $('statusInformativoCipa').textContent='Registro com INFORMATIVO e resultado ambiental ao mesmo tempo. Confira antes de salvar.';
+    }
+  }
+  async function validarResultados(){
+    if(!resultadosCarregados)return false;
+    // Conferir a disponibilidade das colunas antes da gravação do PPE principal.
+    try{
+      const r=await banco.from('cipa_ocorrencias_ambientais').select('resultado_procedimento_administrativo,resultado_educacao_ambiental').limit(0);
+      return !r.error;
+    }catch(_){return false}
+  }
   function dadosBase(){
-    return {ppe_original:null,data_registro_inicio:datasPpe.inicio,data_registro_fim:datasPpe.fim,area_tipo:$('cipaAreaTipo').value||null,coordenadas_texto:coordCampo()?.value.trim()||null,origem_atuacao:$('cipaOrigem').value||null,...dadosDocumentoMissao(),anexo_referencia:$('cipaAnexo').value.trim()||null};
+    return {...dadosResultadosCipa(),ppe_original:null,data_registro_inicio:datasPpe.inicio,data_registro_fim:datasPpe.fim,area_tipo:$('cipaAreaTipo').value||null,coordenadas_texto:coordCampo()?.value.trim()||null,origem_atuacao:$('cipaOrigem').value||null,...dadosDocumentoMissao(),anexo_referencia:$('cipaAnexo').value.trim()||null};
   }
   function normalizarLinhas(tipo){
     return estado[tipo].map(x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,v===''?null:v]))).filter(x=>Object.values(x).some(v=>v!==null&&v!==false));
@@ -409,7 +432,7 @@
       banco.from('cipa_tdba').select('*').eq('ocorrencia_id',ocorrenciaId)
     ];
     const r=await Promise.all(qs);if(r.some(x=>x.error)){console.error('Falha ao carregar módulo CIPA',r.find(x=>x.error)?.error);return}
-    const b=r[0].data||{};datasPpe.inicio=b.data_registro_inicio||null;datasPpe.fim=b.data_registro_fim||null;$('cipaAreaTipo').value=b.area_tipo||'';if(coordCampo())coordCampo().value=b.coordenadas_texto||'';sincronizarCoordenadasLocal();const origemSalva=b.origem_atuacao||'';if(origemSalva&&![...$('cipaOrigem').options].some(o=>o.value===origemSalva)){$('cipaOrigem').add(new Option(origemSalva,origemSalva))}$('cipaOrigem').value=origemSalva;$('cipaDocumentoOrigem').value=b.documento_origem||'';const ordemSalva=window.CipaRegrasPpe?.documentoDaMissao(b.documento_origem||'')||{};$('cipaTipoOrdem').value=b.tipo_documento_origem||ordemSalva.tipo||'';$('cipaAnexo').value=b.anexo_referencia||'';
+    const b=r[0].data||{};restaurarResultadosCipa(b);resultadosCarregados=true;datasPpe.inicio=b.data_registro_inicio||null;datasPpe.fim=b.data_registro_fim||null;$('cipaAreaTipo').value=b.area_tipo||'';if(coordCampo())coordCampo().value=b.coordenadas_texto||'';sincronizarCoordenadasLocal();const origemSalva=b.origem_atuacao||'';if(origemSalva&&![...$('cipaOrigem').options].some(o=>o.value===origemSalva)){$('cipaOrigem').add(new Option(origemSalva,origemSalva))}$('cipaOrigem').value=origemSalva;$('cipaDocumentoOrigem').value=b.documento_origem||'';const ordemSalva=window.CipaRegrasPpe?.documentoDaMissao(b.documento_origem||'')||{};$('cipaTipoOrdem').value=b.tipo_documento_origem||ordemSalva.tipo||'';$('cipaAnexo').value=b.anexo_referencia||'';
     ['autos','embargos','notificacoes','fauna','educacao','tdba'].forEach((k,i)=>{estado[k]=r[i+1].data||[];render(k)});
     const tco=await banco.rpc('buscar_bo_para_tco',{p_ocorrencia_id:ocorrenciaId,p_numero_bo:null,p_ano:null});
     if(tco.error){$('cipaTcoNota').textContent='Não foi possível carregar os TCOs já vinculados.';return}
@@ -490,5 +513,5 @@
   });
 
   const idEdicaoCipa=new URLSearchParams(location.search).get('id');if(idEdicaoCipa)carregar(idEdicaoCipa);
-  window.CipaCadastro={salvar,carregar,estado,extrairCipa,finalizarPreenchimentoPpe,numeroTcoDoPpe,validarTco,parseCoordenadas,coordenadasDoTexto,sincronizarCoordenadasLocal};
+  window.CipaCadastro={salvar,carregar,validarResultados,estado,extrairCipa,finalizarPreenchimentoPpe,numeroTcoDoPpe,validarTco,parseCoordenadas,coordenadasDoTexto,sincronizarCoordenadasLocal};
 })();
