@@ -96,6 +96,58 @@ const catalog = {
         "sum"
       ]
     }
+  },
+  "ambiental_autos": {
+    "table": "cipa_autos_infracao",
+    "date": "data_autuacao",
+    "basis": "contagem física de autos por data de autuação; não somar a ocorrências",
+    "measures": {}
+  },
+  "ambiental_notificacoes": {
+    "table": "cipa_autos_notificacao",
+    "date": "data_notificacao",
+    "basis": "contagem de notificações por data documental",
+    "measures": {}
+  },
+  "ambiental_embargos": {
+    "table": "cipa_termos_embargo",
+    "date": "data_embargo",
+    "basis": "contagem de termos por data documental",
+    "measures": {}
+  },
+  "ambiental_fauna": {
+    "table": "cipa_fauna",
+    "date": "data_registro",
+    "basis": "registros de fauna e quantidade registrada; não equivale a animais únicos",
+    "measures": {
+      "quantidade_registrada": [
+        "quantidade",
+        "sum"
+      ]
+    }
+  },
+  "ambiental_educacao": {
+    "table": "cipa_educacao_ambiental",
+    "date": "data_acao",
+    "basis": "ações e público estimado; não equivale a pessoas únicas",
+    "measures": {
+      "publico_estimado": [
+        "publico_estimado",
+        "sum"
+      ]
+    }
+  },
+  "atividades_documentadas": {
+    "table": "cpc_atividades_documentadas",
+    "date": "data_atividade",
+    "basis": "atividade documentada; não equivale a ocorrência policial",
+    "measures": {}
+  },
+  "acoes_preventivas": {
+    "table": "acoes_preventivas",
+    "date": "data_acao",
+    "basis": "registros de ações; quantidade heterogênea ainda não consolidada",
+    "measures": {}
   }
 };
 function own(o,k){return Object.prototype.hasOwnProperty.call(o,k)}
@@ -108,7 +160,7 @@ function plan(input){
  for(const [name,[col,kind]] of Object.entries(d.measures)){
    const predicate=kind==="flag"?`${col} IS TRUE`:`${col} > 0`;
    fields.push(`count(*) FILTER (WHERE ${predicate})::bigint AS ${name}_positivos`);
-   fields.push(kind==="flag"?`count(*) FILTER (WHERE ${col} IS TRUE)::bigint AS ${name}`:`sum(${col})::bigint AS ${name}`);
+   fields.push(kind==="flag"?`count(*) FILTER (WHERE ${col} IS TRUE)::bigint AS ${name}`:`sum(${col}) FILTER (WHERE ${col} >= 0)::bigint AS ${name}`);
    fields.push(`count(*) FILTER (WHERE ${col} IS NULL${kind==="sum"?` OR ${col} < 0`:""})::bigint AS ${name}_invalidos`);
  }
  const date=d.tz?`(${d.date} AT TIME ZONE 'America/Boa_Vista')::date`:d.date;
