@@ -2,7 +2,6 @@
 // Isolated homologation deployment candidate. No operational query capability.
 import pg from 'npm:pg@8.23.1';
 import * as tls from 'node:tls';
-import {X509Certificate} from 'node:crypto';
 const createFixtureMcp=(()=>{
 // Internal protocol core. NOT an HTTP endpoint. Trusted host must authenticate before dispatch.
 // Only the synthetic fixture capability is accepted. No SQL, identifiers or operational tables.
@@ -43,7 +42,7 @@ function createFixtureMcp({readFixture}={}){
   const id=msg.id,p=own(msg,'params')?msg.params:{};
   if(msg.method==='initialize'){
    if(!keys(p,['protocolVersion','capabilities','clientInfo'],['protocolVersion'])||typeof p.protocolVersion!=='string')return error(id,-32602,'Parâmetros inválidos');
-   return result(id,{protocolVersion:versions.includes(p.protocolVersion)?p.protocolVersion:versions[0],serverInfo:{name:'sie-cpc-analytics-v3-fixture',version:'0.3.0-draft'},capabilities:{tools:{listChanged:false}},instructions:label+'; não utilizar como estatística oficial.'});
+   return result(id,{protocolVersion:versions.includes(p.protocolVersion)?p.protocolVersion:versions[0],serverInfo:{name:'sie-cpc-analytics-v3-fixture',version:'0.3.1-homologation'},capabilities:{tools:{listChanged:false}},instructions:label+'; não utilizar como estatística oficial.'});
   }
   if(msg.method==='ping'||msg.method==='tools/list'){
    if(!keys(p,[]))return error(id,-32602,'Parâmetros inválidos');
@@ -101,20 +100,28 @@ async function checkFixture(client){
  if(result.rows.length!==1||result.rows[0].fixture_ok!==true)throw Error('FIXTURE_REJECTED');
 }
 async function withReader(pool,work){
- let client;
+ let client,stage='connect';
  try{
   client=await pool.connect();
+  stage='transaction';
   await client.query('BEGIN READ ONLY');
   await client.query('SET LOCAL search_path = pg_catalog');
   await client.query("SET LOCAL statement_timeout = '3000ms'");
   await client.query("SET LOCAL lock_timeout = '1000ms'");
   await client.query('SET LOCAL row_security = on');
+  stage='role';
   const role=await client.query(ROLE_CHECK);
   if(role.rows.length!==1||role.rows[0].reader_ok!==true)throw Error('ROLE_REJECTED');
+  stage='fixture';
   const result=await work(client);
+  stage='commit';
   await client.query('COMMIT');
   return result;
- }catch(_){
+ }catch(err){
+  // Never print the raw error, connection string, certificate or credentials.
+  const allowed=['28P01','28000','42501','25006','53300','57014','ENETUNREACH','EHOSTUNREACH','ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENOTFOUND','EAI_AGAIN','ERR_NOT_IMPLEMENTED','ERR_TLS_CERT_ALTNAME_INVALID','SELF_SIGNED_CERT_IN_CHAIN','UNABLE_TO_VERIFY_LEAF_SIGNATURE','UNABLE_TO_GET_ISSUER_CERT_LOCALLY','CERT_HAS_EXPIRED'];
+  const code=allowed.includes(err?.code)?err.code:'UNCLASSIFIED';
+  console.warn(JSON.stringify({component:'sie-cpc-v3',stage,code}));
   if(client){try{await client.query('ROLLBACK')}catch(_){}}
   throw Error('INTERNAL_READ_FAILED');
  }finally{
@@ -138,14 +145,13 @@ function config(env){
     env.SUPABASE_URL!=='https://'+ref+'.supabase.co')throw Error('CONFIG_REJECTED');
  const password=env.SIE_CPC_ANALYTICS_READER_PASSWORD;
  const ca=env.SIE_CPC_ANALYTICS_DB_CA_PEM;
- if(typeof password!=='string'||password.length<32||password.length>256||
-    /\s|\x00/.test(password)||typeof ca!=='string'||ca.length>65536)throw Error('CONFIG_REJECTED');
+ if(typeof password!=='string'||password.length<32||password.length>256||/\s|\x00/.test(password))throw Error('READER_SECRET_INVALID');
+ if(typeof ca!=='string'||ca.length>65536)throw Error('CA_SECRET_INVALID');
  const certs=ca.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g);
- if(!certs||ca.replace(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g,'').trim()!=='')throw Error('CONFIG_REJECTED');
- try{
-  for(const cert of certs)new X509Certificate(cert);
-  tls.createSecureContext({ca,minVersion:'TLSv1.2'});
- }catch(_){throw Error('CONFIG_REJECTED')}
+ if(!certs||ca.replace(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g,'').trim()!=='')throw Error('CA_SECRET_INVALID');
+ // Edge runtime: delegate PEM parsing and chain verification to the actual TLS handshake.
+ // No plaintext fallback, no disabled verification, no change to trusted CA or hostname.
+ if(typeof tls.checkServerIdentity!=='function')throw Error('TLS_API_UNAVAILABLE');
  const host='db.'+ref+'.supabase.co';
  return {
   host,port:5432,database:'postgres',user:'sie_cpc_analytics_reader',password,
@@ -257,7 +263,12 @@ const handler=createEdgeFixtureHandler({
    SIE_CPC_ANALYTICS_READER_PASSWORD:Deno.env.get('SIE_CPC_ANALYTICS_READER_PASSWORD'),
    SIE_CPC_ANALYTICS_DB_CA_PEM:Deno.env.get('SIE_CPC_ANALYTICS_DB_CA_PEM')
   };
-  const reader=createFixtureOnlyReader({Pool:pg.Pool,env});
+  let reader;
+  try{reader=createFixtureOnlyReader({Pool:pg.Pool,env})}catch(err){
+   const codes=['READER_SECRET_INVALID','CA_SECRET_INVALID','TLS_API_UNAVAILABLE','CONFIG_REJECTED'];
+   console.warn(JSON.stringify({component:'sie-cpc-v3',stage:'config',code:codes.includes(err?.message)?err.message:'UNCLASSIFIED'}));
+   throw Error('INTERNAL_READ_FAILED');
+  }
   try{return await reader.readFixture()}finally{await reader.close()}
  }
 });
