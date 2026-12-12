@@ -3,14 +3,22 @@
 const {plan,reviewAggregate}=require('./muse-analytics-v3-internal.cjs');
 const ROLE_CHECK=`SELECT (
  current_user = 'sie_cpc_analytics_reader' AND session_user = current_user
- AND r.rolcanlogin
+ AND current_database() = 'postgres'
+ AND r.rolcanlogin AND NOT r.rolinherit AND r.rolconnlimit BETWEEN 1 AND 2
  AND EXISTS (SELECT 1 FROM pg_catalog.pg_stat_ssl s WHERE s.pid=pg_backend_pid() AND s.ssl)
  AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication)
  AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid)
  AND current_setting('transaction_read_only') = 'on'
  AND current_setting('row_security') = 'on'
  ) AS reader_ok FROM pg_catalog.pg_roles r WHERE r.rolname=current_user`;
-const FIXTURE_CHECK=`SELECT (count(month_start)=2 AND sum(records)=45) AS fixture_ok
+const FIXTURE_CHECK=`SELECT (
+ count(month_start)=2 AND sum(records)=45
+ AND pg_catalog.row_security_active('analytics_v3_fixture.monthly_test'::regclass)
+ AND NOT pg_catalog.has_table_privilege(current_user,'analytics_v3_fixture.monthly_test','INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')
+ AND NOT pg_catalog.has_any_column_privilege(current_user,'analytics_v3_fixture.monthly_test','INSERT,UPDATE,REFERENCES')
+ AND NOT pg_catalog.has_column_privilege(current_user,'analytics_v3_fixture.monthly_test','internal_note','SELECT')
+ AND NOT pg_catalog.has_schema_privilege(current_user,'analytics_v3_fixture','CREATE')
+ ) AS fixture_ok
  FROM analytics_v3_fixture.monthly_test`;
 async function checkFixture(client){
  const result=await client.query(FIXTURE_CHECK);

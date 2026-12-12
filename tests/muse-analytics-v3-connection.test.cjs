@@ -53,7 +53,9 @@ function fake({role=true,fixture=true,connectFails=false}={}){
  assert.deepEqual(await reader.probe(),{state:'homologation_fixture_verified',records:2,total:45});
  assert.equal(a.calls[0].sql,'BEGIN READ ONLY');
  const roleSql=a.calls.find(x=>x.sql.includes('AS reader_ok')).sql;
- for(const guard of ['pg_catalog.pg_stat_ssl','s.ssl','r.rolcanlogin','session_user = current_user','pg_auth_members','transaction_read_only','row_security'])assert.ok(roleSql.includes(guard));
+ for(const guard of ['pg_catalog.pg_stat_ssl','s.ssl','r.rolcanlogin','session_user = current_user','pg_auth_members','transaction_read_only','row_security','current_database()','NOT r.rolinherit','r.rolconnlimit BETWEEN 1 AND 2'])assert.ok(roleSql.includes(guard));
+ const fixtureSql=a.calls.find(x=>x.sql.includes('AS fixture_ok')).sql;
+ for(const guard of ['row_security_active','NOT pg_catalog.has_table_privilege','NOT pg_catalog.has_any_column_privilege','NOT pg_catalog.has_column_privilege','NOT pg_catalog.has_schema_privilege','count(month_start)=2','sum(records)=45'])assert.ok(fixtureSql.includes(guard));
  assert.equal(a.calls.at(-1).sql,'COMMIT');
  assert.equal(a.calls.some(x=>x.sql.startsWith('SELECT count(*)')),false);
  const result=await reader.read(input);
