@@ -1,10 +1,10 @@
 'use strict';
 function createSyntheticAnalytics(){
   // Pure in-memory prototype. No SQL, network, credentials, or operational records.
-  const version="sintetico-v2.0";
+  const version="sintetico-v2.1";
   const units=["UNIDADE A (FICTÍCIA)","UNIDADE B (FICTÍCIA)","UNIDADE C (FICTÍCIA)"];
   const domains={
-    ocorrencias:{label:"Ocorrências policiais",date:"data do fato",dims:["unidade","mes","bairro","natureza","origem","resultado","turno","faixa_etaria","contexto"],metrics:{registros:"contagem de ocorrências distintas",conducoes:"soma de conduzidos",recuperacoes:"soma de veículos recuperados"}},
+    ocorrencias:{label:"Ocorrências policiais",date:"data do fato",dims:["unidade","mes","bairro","natureza","origem","resultado","turno","faixa_etaria","contexto","tipo_registro","meio_empregado","perfil_vitima","perfil_infrator"],metrics:{registros:"contagem de ocorrências distintas",conducoes:"soma de conduzidos",recuperacoes:"soma de veículos recuperados",armas:"soma de armas registradas",municoes:"soma de munições registradas",orientacoes:"soma de orientações",bens_recuperados:"soma de bens recuperados",entorpecentes_gramas:"soma de massa fictícia em gramas"}},
     tcos:{label:"Termos circunstanciados",date:"data do termo",dims:["unidade","mes"],metrics:{registros:"contagem de termos"}},
     ambiental:{label:"Procedimentos ambientais",date:"data do procedimento",dims:["unidade","mes","tipo"],metrics:{registros:"contagem de procedimentos",multas_reais:"soma em reais",area_embargada_ha:"soma em hectares",area_desmatada_ha:"soma em hectares",animais:"soma de animais"}},
     transito:{label:"Autos de trânsito",date:"data da infração",dims:["unidade","mes","tipo"],metrics:{registros:"contagem de autos",autos_com_remocao:"autos sinalizados com remoção",testes_etilometro:"autos sinalizados com teste"}},
@@ -34,6 +34,8 @@ function createSyntheticAnalytics(){
     abordagens:[{mes:"2026-02",unidade:c,tipo:"PESSOAS",pessoas_abordadas:3},{mes:"2026-02",unidade:c,tipo:"PESSOAS",pessoas_abordadas:2}],
     atividades:[{mes:"2026-01",unidade:c,tipo:"VISITA EDUCATIVA"},{mes:"2026-02",unidade:c,tipo:"POLICIAMENTO MONTADO"}]
   };
+  // Campos adicionais exclusivamente fictícios; não reproduzem registros policiais.
+  records.ocorrencias.forEach((r,i)=>Object.assign(r,{tipo_registro:"BO FICTÍCIO",meio_empregado:["NÃO INFORMADO","OUTRO","SEM MEIO REGISTRADO"][i%3],perfil_vitima:["ADULTO","NÃO INFORMADO","PESSOA JURÍDICA"][i%3],perfil_infrator:["ADULTO","NÃO INFORMADO"][i%2],armas:i===2?1:0,municoes:i===2?4:0,orientacoes:r.resultado==="ORIENTAÇÃO"?1:0,bens_recuperados:r.recuperacoes,entorpecentes_gramas:i===5?25:0}));
   const own=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
   const plain=o=>o!==null&&typeof o==="object"&&!Array.isArray(o)&&(Object.getPrototypeOf(o)===Object.prototype||Object.getPrototypeOf(o)===null);
   const invalid=()=>{throw new Error("Parâmetros inválidos ou não autorizados");};
@@ -44,8 +46,8 @@ function createSyntheticAnalytics(){
   const vals=(domain,k)=>[...new Set(records[domain].flatMap(r=>Array.isArray(r[k])?r[k]:[r[k]]))].sort();
   function query(args,forced){
     keys(args,["dominio","periodo","filtros","agrupar_por","medidas"]);
-    const domain=forced||args.dominio||"ocorrencias";
-    if(!own(domains,domain)||(forced&&args.dominio!==undefined&&args.dominio!==forced))invalid();
+    const domain=forced||(args.dominio===undefined?"ocorrencias":args.dominio);
+    if(typeof domain!=="string"||!own(domains,domain)||(forced&&args.dominio!==undefined&&args.dominio!==forced))invalid();
     const d=domains[domain],p=period(args.periodo),f=args.filtros===undefined?{}:args.filtros;
     keys(f,d.dims.filter(k=>k!=="mes"));
     const filters={};
@@ -74,8 +76,8 @@ function createSyntheticAnalytics(){
   function dictionary(args){
     keys(args,["dominio"]);
     const names=args.dominio===undefined?Object.keys(domains):[args.dominio];
-    if(names.some(x=>!own(domains,x)))invalid();
-    return {fonte:version,dados_ficticios:true,dominios:names.map(n=>({dominio:n,descricao:domains[n].label,criterio_data:domains[n].date,dimensoes:domains[n].dims.map(k=>({campo:k,valores_ficticios:vals(n,k)})),medidas:{...domains[n].metrics}})),limites:"Protótipo agregado. Não inclui texto livre, identificadores, endereços exatos ou dados reais."};
+    if(names.some(x=>typeof x!=="string"||!own(domains,x)))invalid();
+    return {fonte:version,dados_ficticios:true,dominios:names.map(n=>({dominio:n,descricao:domains[n].label,criterio_data:domains[n].date,dimensoes:domains[n].dims.map(k=>({campo:k,valores_ficticios:vals(n,k)})),medidas:{...domains[n].metrics}})),limites:"Protótipo agregado. Não inclui texto livre, identificadores, endereços exatos ou dados reais. Perfis e materiais são exemplos sintéticos, não cobertura integral do cadastro."};
   }
   function compare(args){
     keys(args,["dominio","anterior","atual","filtros","medidas"]);
