@@ -4,7 +4,7 @@
 // No network activity occurs until read() is called. No connection URI or arbitrary SQL accepted.
 const tls=require('node:tls');
 const {X509Certificate}=require('node:crypto');
-const {readInternal}=require('./muse-analytics-v3-reader.cjs');
+const {readInternal,probeInternal}=require('./muse-analytics-v3-reader.cjs');
 
 function config(env){
  if(!env||env.SIE_CPC_ANALYTICS_MODE!=='homologation')throw Error('CONFIG_REJECTED');
@@ -33,9 +33,6 @@ function config(env){
   allowExitOnIdle:true
  };
 }
-const FIXTURE_CHECK=`SELECT (count(month_start)=2 AND sum(records)=45) AS fixture_ok
- FROM analytics_v3_fixture.monthly_test`;
-
 function createHomologationReader({Pool,env=process.env}={}){
  if(typeof Pool!=='function')throw Error('CONFIG_REJECTED');
  const cfg=config(env);
@@ -47,29 +44,14 @@ function createHomologationReader({Pool,env=process.env}={}){
   pool.on('error',()=>{});
  }catch(_){throw Error('READER_INIT_FAILED')}
  let closed=false;
- // Restrict to the isolated test fixture before allowing internal query plans.
- // This is an additional environment guard, not a substitute for trusted deployment configuration.
- const guardedPool={async connect(){
-  const client=await pool.connect();
-  let checked=false;
-  return {
-   async query(sql,values){
-    const result=await client.query(sql,values);
-    if(!checked&&sql.includes(' AS reader_ok ')){
-     if(result.rows.length!==1||result.rows[0].reader_ok!==true)return result;
-     const fixture=await client.query(FIXTURE_CHECK);
-     if(fixture.rows.length!==1||fixture.rows[0].fixture_ok!==true)throw Error('FIXTURE_REJECTED');
-     checked=true;
-    }
-    return result;
-   },
-   release(destroy){client.release(destroy)}
-  };
- }};
  return Object.freeze({
+  async probe(){
+   if(closed)throw Error('READER_CLOSED');
+   return probeInternal(pool);
+  },
   async read(input){
    if(closed)throw Error('READER_CLOSED');
-   return readInternal(guardedPool,input);
+   return readInternal(pool,input,{requireFixture:true});
   },
   async close(){
    if(closed)return;
