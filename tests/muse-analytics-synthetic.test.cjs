@@ -37,7 +37,11 @@ function runContracts(create,assert){
  throws(()=>call("consultar_dicionario",{dominio:"__proto__"}),"propriedade herdada");
  throws(()=>call("toString",{}),"handler herdado");
  check(call("consultar_ocorrencias",{periodo:{inicio:"2026-03",fim:"2026-03"},filtros:{unidade:[a],natureza:["HOMICÍDIO"]}}).total.registros===0,"sem registros");
- check(q.dados_ficticios===true&&JSON.stringify(q).includes("sintetico-v2.0"),"rotulagem");
+ check(q.dados_ficticios===true&&JSON.stringify(q).includes("sintetico-v2.1"),"rotulagem");
+ check(call("consultar_ocorrencias",{periodo:p,medidas:["armas","municoes","entorpecentes_gramas","orientacoes","bens_recuperados"]}).total.municoes===4,"medidas de materiais");
+ check(call("consultar_ocorrencias",{periodo:p,agrupar_por:["perfil_vitima","meio_empregado"]}).grupos.length===3,"dimensões adicionais");
+ throws(()=>call("consultar_estatisticas",{periodo:p,dominio:null}),"domínio nulo");
+ throws(()=>call("consultar_dicionario",{dominio:["ocorrencias"]}),"domínio não escalar");
  return n;
 }
 console.log('Contratos aprovados:',runContracts(createSyntheticAnalytics,assert.ok));
