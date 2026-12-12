@@ -1,6 +1,20 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {runProbe}=require('../analytics-v3-runtime/probe.cjs');
+const lock=require('../analytics-v3-runtime/package-lock.json');
+const manifest=require('../analytics-v3-runtime/package.json');
+assert.equal(lock.lockfileVersion,3);
+assert.equal(lock.name,manifest.name);
+assert.equal(lock.packages[''].dependencies.pg,manifest.dependencies.pg);
+assert.equal(lock.packages['node_modules/pg'].version,manifest.dependencies.pg);
+for(const [name,p] of Object.entries(lock.packages)){
+ if(!name)continue;
+ assert.ok(name.startsWith('node_modules/'));
+ assert.ok(/^https:\/\/registry\.npmjs\.org\/[a-z0-9@_./-]+\.tgz$/.test(p.resolved));
+ assert.ok(/^sha512-[A-Za-z0-9+/]{86}==$/.test(p.integrity));
+ assert.ok(!p.link&&!p.hasInstallScript);
+}
+console.log('PASS lockfile: pinned driver, registry origins and integrity metadata');
 const env={SIE_CPC_ANALYTICS_MODE:'homologation',SIE_CPC_ANALYTICS_PROBE_ENABLED:'true'};
 (async()=>{
  let opened=0,closed=0;
