@@ -2,7 +2,7 @@
 const api=require('../muse-analytics-v3-internal.cjs');
 function tests(api){
  let n=0;function check(b){if(!b)throw Error("test "+(n+1));n++}function rejects(fn){let fail=false;try{fn()}catch{fail=true}check(fail)}
- const ds=api.dictionary();check(ds.length===8);check(new Set(ds.map(x=>x.domain)).size===8);
+ const ds=api.dictionary();check(ds.length===15);check(new Set(ds.map(x=>x.domain)).size===15);
  for(const d of ds){const p=api.plan({domain:d.domain,month:"2026-01"});check(p.text.startsWith("SELECT "));check(p.values[0]==="2026-01-01");check(!p.text.includes("SELECT *"));check(p.text.includes("$1::date"));check(d.status==="internal_review_only")}
  for(const x of [{domain:"ocorrencias",month:"2026-13"},{domain:"ocorrencias",month:"2026-01'; DROP TABLE x"},{domain:"__proto__",month:"2026-01"},{domain:"ocorrencias",month:"2026-01",sql:"select 1"},{domain:"ocorrencias",month:"2026-01",filter:{}},null,[],{domain:"ocorrencias",month:202601}])rejects(()=>api.plan(x));
  check(api.plan({domain:"ambiental",month:"2026-12"}).text.includes("America/Boa_Vista"));
