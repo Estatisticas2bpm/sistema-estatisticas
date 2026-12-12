@@ -1,0 +1,27 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {createHash}=require('node:crypto');
+(async()=>{
+ const {createEdgeFixtureHandler}=await import('../analytics-v3-runtime/edge-draft/handler.mjs');
+ const token='A'.repeat(64);let active=true,reads=0,clock=Date.now();
+ let raw=JSON.stringify([{id:'poc-test',token_sha256:createHash('sha256').update(token).digest('hex'),expires_at:new Date(clock+600000).toISOString()}]);
+ const handler=createEdgeFixtureHandler({enabled:()=>active,readCredentials:()=>raw,now:()=>clock,readFixture:async()=>{reads++;return [{mes:'2026-01',registros:20},{mes:'2026-02',registros:25}]}});
+ const req=(msg,auth=token,extras={})=>handler(new Request('https://example.invalid/mcp',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json',...(auth?{Authorization:'Bearer '+auth}:{}),...extras},body:JSON.stringify(msg)}));
+ const rpc=(method,params={})=>({jsonrpc:'2.0',id:1,method,params});
+ const call=(name,args={})=>rpc('tools/call',{name,arguments:args});
+ const stats=call('consultar_estatisticas',{periodo:{inicio:'2026-01',fim:'2026-02'}});
+ active=false;assert.equal((await req(stats)).status,503);active=true;
+ assert.equal((await req(stats,'')).status,401);
+ assert.equal((await req(stats,'B'.repeat(64))).status,401);
+ assert.equal((await req(stats,token,{Origin:'https://example.invalid'})).status,403);
+ assert.equal((await req(stats,token,{'Content-Type':'text/plain'})).status,415);
+ assert.equal((await req({payload:'x'.repeat(8193)})).status,413);
+ const list=await (await req(rpc('tools/list'))).json();assert.equal(list.result.tools.length,8);
+ for(const method of ['execute_sql','insert','update','delete','drop','alter','truncate','grant','rpc'])assert.equal((await (await req(rpc(method))).json()).error.code,-32601);
+ for(const name of ['execute_sql','alterar_ocorrencia','excluir_ocorrencia','criar_usuario'])assert.equal((await (await req(call(name,{sql:'DELETE FROM fixture'}))).json()).error.code,-32602);
+ assert.equal((await (await req(call('consultar_estatisticas',{periodo:{inicio:'2026-01',fim:'2026-02'},sql:'DELETE FROM fixture'}))).json()).error.code,-32602);
+ assert.equal(reads,0);
+ const result=await (await req(stats)).json();assert.equal(JSON.parse(result.result.content[0].text).total,45);assert.equal(reads,1);
+ raw='[]';assert.equal((await req(stats)).status,401);assert.equal(reads,1);
+ console.log('PASS Edge draft Request handler: simulated fixture, auth and mutation rejection before reader');
+})().catch(e=>{console.error(e);process.exitCode=1});
