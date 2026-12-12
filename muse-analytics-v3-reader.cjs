@@ -60,4 +60,14 @@ async function probeInternal(pool){
   return Object.freeze({state:'homologation_fixture_verified',records:2,total:45});
  });
 }
-module.exports={readInternal,probeInternal};
+// Fixed synthetic-only query. No client parameters or operational table access.
+async function readFixtureMonthly(pool){
+ return withReader(pool,async client=>{
+  await checkFixture(client);
+  const r=await client.query("SELECT to_char(month_start,'YYYY-MM') AS mes, records FROM analytics_v3_fixture.monthly_test ORDER BY month_start");
+  if(!Array.isArray(r.rows)||r.rows.length!==2||
+     r.rows.some((x,i)=>!x||Object.keys(x).length!==2||x.mes!==['2026-01','2026-02'][i]||x.records!==[20,25][i]))throw Error('FIXTURE_REJECTED');
+  return r.rows.map(x=>({mes:x.mes,registros:x.records}));
+ });
+}
+module.exports={readInternal,probeInternal,readFixtureMonthly};

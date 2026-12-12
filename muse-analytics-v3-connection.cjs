@@ -4,7 +4,7 @@
 // No network activity occurs until read() is called. No connection URI or arbitrary SQL accepted.
 const tls=require('node:tls');
 const {X509Certificate}=require('node:crypto');
-const {readInternal,probeInternal}=require('./muse-analytics-v3-reader.cjs');
+const {readInternal,probeInternal,readFixtureMonthly}=require('./muse-analytics-v3-reader.cjs');
 
 function config(env){
  if(!env||env.SIE_CPC_ANALYTICS_MODE!=='homologation')throw Error('CONFIG_REJECTED');
@@ -49,6 +49,10 @@ function createHomologationReader({Pool,env=process.env}={}){
    if(closed)throw Error('READER_CLOSED');
    return probeInternal(pool);
   },
+  async readFixture(){
+   if(closed)throw Error('READER_CLOSED');
+   return readFixtureMonthly(pool);
+  },
   async read(input){
    if(closed)throw Error('READER_CLOSED');
    return readInternal(pool,input,{requireFixture:true});
@@ -60,4 +64,9 @@ function createHomologationReader({Pool,env=process.env}={}){
   }
  });
 }
-module.exports={createHomologationReader};
+// Separate narrow capability: only fixed synthetic fixture reads, never read(input).
+function createFixtureOnlyReader(options){
+ const reader=createHomologationReader(options);
+ return Object.freeze({readFixture:()=>reader.readFixture(),close:()=>reader.close()});
+}
+module.exports={createHomologationReader,createFixtureOnlyReader};

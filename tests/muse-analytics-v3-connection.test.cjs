@@ -39,7 +39,7 @@ function fake({role=true,fixture=true,connectFails=false}={}){
  const input={domain:'tcos',month:'2026-01'};
  const a=fake(),reader=createHomologationReader({Pool:a.Pool,env});
  assert.equal(a.connections,0);
- assert.deepEqual(Object.keys(reader).sort(),['close','probe','read']);
+ assert.deepEqual(Object.keys(reader).sort(),['close','probe','read','readFixture']);
  assert.equal(a.config.host,'db.'+ref+'.supabase.co');
  assert.equal(a.config.port,5432);
  assert.equal(a.config.database,'postgres');
