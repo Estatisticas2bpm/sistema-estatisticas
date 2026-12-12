@@ -4,6 +4,8 @@
 const {plan,reviewAggregate}=require('./muse-analytics-v3-internal.cjs');
 const ROLE_CHECK=`SELECT (
  current_user = 'sie_cpc_analytics_reader' AND session_user = current_user
+ AND r.rolcanlogin
+ AND EXISTS (SELECT 1 FROM pg_catalog.pg_stat_ssl s WHERE s.pid=pg_backend_pid() AND s.ssl)
  AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication)
  AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid)
  AND current_setting('transaction_read_only') = 'on'
