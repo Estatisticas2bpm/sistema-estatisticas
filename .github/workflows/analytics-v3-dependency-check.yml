@@ -1,0 +1,48 @@
+name: Analytics v3 - dependencia isolada (temporario)
+on:
+  push:
+    branches: [feat/muse-analytics-v3-leitura-20261211]
+    paths:
+      - '.github/workflows/analytics-v3-dependency-check.yml'
+permissions:
+  contents: read
+jobs:
+  dependency-check:
+    if: github.repository == 'Estatisticas2bpm/sistema-estatisticas' && github.ref == 'refs/heads/feat/muse-analytics-v3-leitura-20261211'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: analytics-v3-runtime
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Gerar lockfile sem scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org --fetch-retries=0 --fetch-timeout=30000
+      - name: Verificar origem e integridade de todas as dependencias
+        run: |
+          node - <<'NODE'
+          const assert=require('node:assert/strict');
+          const lock=require('./package-lock.json');
+          assert.equal(lock.lockfileVersion,3);
+          assert.equal(lock.packages[''].dependencies.pg,'8.23.1');
+          assert.equal(lock.packages['node_modules/pg'].version,'8.23.1');
+          for(const [name,p] of Object.entries(lock.packages)){
+            if(!name)continue;
+            assert.ok(name.startsWith('node_modules/'));
+            assert.ok(/^https:\/\/registry\.npmjs\.org\/[a-z0-9@_./-]+\.tgz$/.test(p.resolved||''));
+            assert.ok(/^sha512-[A-Za-z0-9+/]{86}==$/.test(p.integrity||''));
+            assert.ok(!p.link && !p.hasInstallScript);
+          }
+          console.log('LOCKFILE_JSON:'+JSON.stringify(lock));
+          NODE
+      - name: Instalar exclusivamente a partir do lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org --fetch-retries=0 --fetch-timeout=30000
+      - name: Testar importacao do driver real sem conectar ao banco
+        run: node -e "const assert=require('node:assert/strict'); const {loadPinnedDriver}=require('./probe.cjs'); assert.equal(loadPinnedDriver(),require('pg').Pool); console.log('PASS real pg import; no database connection')"
+      - name: Auditoria de vulnerabilidades
+        run: npm audit --omit=dev --audit-level=moderate --registry=https://registry.npmjs.org --fetch-retries=0 --fetch-timeout=30000
