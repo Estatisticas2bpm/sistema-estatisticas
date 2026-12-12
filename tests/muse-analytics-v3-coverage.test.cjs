@@ -13,4 +13,7 @@ assert.throws(()=>audit([...rows,rows[0]]),/DUPLICATE_FIELD/);
 assert.throws(()=>audit([]),/INVALID_INVENTORY/);
 assert.throws(()=>audit([f('ocorrencias;DROP','id')]),/INVALID_INVENTORY/);
 assert.equal(JSON.stringify(r).includes('historico_resumido'),false);
-console.log('PASS metadata coverage: 15 assertions');
+const extra=audit([...rows,f('ocorrencias','numero_prisoes','integer'),f('ocorrencias','quantidade_armas','integer')]);
+assert.equal(extra.counts.agregado_interno_implementado,3);
+assert.equal(extra.external_fields_approved,0);
+console.log('PASS metadata coverage: additional physical measures remain internal');

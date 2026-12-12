@@ -11,6 +11,17 @@ function tests(api){
  const v=api.reviewAggregate(i,row);check(v.records===15);check(v.metrics.autos_com_remocao.invalid_rows===1);check(v.state==="internal_review_only");
  rejects(()=>api.reviewAggregate(i,{...row,nome:"ficticio"}));rejects(()=>api.reviewAggregate(i,{...row,autos_com_remocao:"4"}));rejects(()=>api.reviewAggregate(i,{...row,autos_com_remocao_invalidos:"11"}));rejects(()=>api.reviewAggregate(i,{...row,registros:"9007199254740992"}));rejects(()=>api.reviewAggregate(i,{...row,registros:-1}));
  const z=api.reviewAggregate({domain:"tcos",month:"2026-02"},{registros:"0"});check(z.records===0);check(Object.keys(z.metrics).length===0);
+ const oc={domain:"ocorrencias",month:"2026-01"};
+ const op=api.plan(oc);
+ check(op.text.includes("sum(numero_prisoes)"));check(op.text.includes("sum(quantidade_armas)"));
+ const orow={registros:"8"};
+ for(const key of ds.find(x=>x.domain==="ocorrencias").measures.slice(1)){
+  orow[key]="0";orow[key+"_positivos"]="0";orow[key+"_invalidos"]="0";
+ }
+ Object.assign(orow,{prisoes_registradas:"5",prisoes_registradas_positivos:"3",prisoes_registradas_invalidos:"1",armas_registradas:"4",armas_registradas_positivos:"2",armas_registradas_invalidos:"2"});
+ const ov=api.reviewAggregate(oc,orow);check(ov.metrics.prisoes_registradas.value===5);check(ov.metrics.armas_registradas.invalid_rows===2);
+ rejects(()=>api.reviewAggregate(oc,{...orow,armas_registradas:"1"}));
+ rejects(()=>api.reviewAggregate(oc,{...orow,prisoes_registradas_invalidos:"6"}));
  return n;
 }
 console.log('PASS',tests(api),'checks');

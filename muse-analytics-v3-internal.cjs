@@ -8,6 +8,8 @@ const catalog = {
     "where": "ativo IS TRUE",
     "basis": "data do fato; somente ativo=true; total físico, não consolidado oficial",
     "measures": {
+      "prisoes_registradas": ["numero_prisoes", "sum"],
+      "armas_registradas": ["quantidade_armas", "sum"],
       "conduzidos_registrados": [
         "numero_conduzidos",
         "sum"

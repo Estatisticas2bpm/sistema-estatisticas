@@ -6,6 +6,8 @@ const plans={
     "data_ocorrencia",
     "ativo",
     "numero_conduzidos",
+    "numero_prisoes",
+    "quantidade_armas",
     "orientacoes",
     "veiculos_recuperados"
   ],
