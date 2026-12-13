@@ -32,10 +32,15 @@ const EXPRESSOES_DASHBOARD={
   faixas:'const faixas=["0–11 anos","12–14 anos","15–17 anos","18–24 anos","25–39 anos","40+ anos","Idade não informada"];'
 };
 
-function extrairFuncao(fonte,nome){
+// Auxiliares do relatório padrão (relatorio.html), extraídos sem alteração:
+// ranking de ruas/bairros, nacionalidade/sexo e agrupamento de comandantes.
+const FUNCOES_RELATORIO=['ehNaoInformadoRel','rank','chaveEstatisticaRel','normalizarNacionalidadeRel','normalizarSexoRel','naturezasOcorrenciaRel',
+  'rankNaturezasRel','ehMariaDaPenhaRel','chaveComandanteRel','rotuloComandanteRel','comandantesAgrupadosRel','docsComTco','pessoaRelTemDado','pessoasRelatorio'];
+const EXPRESSOES_RELATORIO={N:'N=v=>Number(v)||0',S:"S=v=>(v??'').toString().trim()"};
+function extrairFuncao(fonte,nome,arquivo='dashboard.html'){
   const marca='function '+nome+'(';
   const i=fonte.indexOf(marca);
-  if(i<0||fonte.indexOf(marca,i+1)>=0)throw Error('Função '+nome+' ausente ou duplicada em dashboard.html');
+  if(i<0||fonte.indexOf(marca,i+1)>=0)throw Error('Função '+nome+' ausente ou duplicada em '+arquivo);
   let profundidade=0;
   for(let k=fonte.indexOf('{',i);k<fonte.length;k++){
     if(fonte[k]==='{')profundidade++;
@@ -47,19 +52,23 @@ function extrairFuncao(fonte,nome){
 function gerar(){
   const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
   const dashboard=lerTexto(path.join(raiz,'dashboard.html'));
+  const relatorio=lerTexto(path.join(raiz,'relatorio.html'));
   for(const [nome,expr] of Object.entries(EXPRESSOES_DASHBOARD))
     if(!dashboard.includes(expr))throw Error('Expressão '+nome+' mudou em dashboard.html; revise o conector Muse.');
+  for(const [nome,expr] of Object.entries(EXPRESSOES_RELATORIO))
+    if(!relatorio.includes(expr))throw Error('Expressão '+nome+' mudou em relatorio.html; revise o conector Muse.');
   const partes=[
     '// ARQUIVO GERADO por scripts/gerar-muse-cpc-vendor.cjs — não editar à mão.',
     '// Código literal dos dashboards do SIE-CPC, executado em sandbox sem DOM.',
-    '// Origem: dashboard.html sha256='+sha(dashboard)
+    '// Origem: dashboard.html sha256='+sha(dashboard),
+    '// Origem: relatorio.html sha256='+sha(relatorio)
   ];
   const fontes=MODULOS.map(nome=>{
     const texto=lerTexto(path.join(raiz,nome));
     partes.push('// Origem: '+nome+' sha256='+sha(texto));
     return [nome,texto];
   });
-  partes.push('','export const ORIGENS='+JSON.stringify(Object.fromEntries([['dashboard.html',sha(dashboard)],...fontes.map(([n,t])=>[n,sha(t)])]))+';','');
+  partes.push('','export const ORIGENS='+JSON.stringify(Object.fromEntries([['dashboard.html',sha(dashboard)],['relatorio.html',sha(relatorio)],...fontes.map(([n,t])=>[n,sha(t)])]))+';','');
   partes.push('export function carregarModulosDashboard(){');
   partes.push(' const sandbox={};');
   partes.push(' const window=sandbox,globalThis=sandbox,module=undefined,document=undefined;');
@@ -78,13 +87,21 @@ function gerar(){
   for(const nome of FUNCOES_DASHBOARD)partes.push('  '+extrairFuncao(dashboard,nome));
   partes.push('  return {num,norm,faixas,'+FUNCOES_DASHBOARD.join(',')+'};');
   partes.push(' })();');
+  partes.push(' // ---- relatorio.html (auxiliares do relatório padrão)');
+  partes.push(' const relatorio=(function(){');
+  partes.push('  const '+EXPRESSOES_RELATORIO.N+','+EXPRESSOES_RELATORIO.S+';void N;');
+  partes.push('  const SieNaturezasEstatisticas=sandbox.SieNaturezasEstatisticas;void SieNaturezasEstatisticas;');
+  for(const nome of FUNCOES_RELATORIO)partes.push('  '+extrairFuncao(relatorio,nome,'relatorio.html'));
+  partes.push('  return {N,S,'+FUNCOES_RELATORIO.join(',')+'};');
+  partes.push(' })();');
   partes.push(' return Object.freeze({');
   partes.push('  naturezas:sandbox.SieNaturezasEstatisticas,');
   partes.push('  indicadores:sandbox.EstatisticaIndicadores,');
   partes.push('  cipa:sandbox.CipaHome,');
   partes.push('  cipg:sandbox.CipgHome,');
   partes.push('  cpc:sandbox.CpcIndicadoresDashboard,');
-  partes.push('  dashboard:Object.freeze(helpers)');
+  partes.push('  dashboard:Object.freeze(helpers),');
+  partes.push('  relatorio:Object.freeze(relatorio)');
   partes.push(' });');
   partes.push('}');
   return partes.join('\n')+'\n';

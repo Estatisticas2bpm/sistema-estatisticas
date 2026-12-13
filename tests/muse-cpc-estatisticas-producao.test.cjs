@@ -25,7 +25,7 @@ const bairros=['SILVIO BOTELHO','Dr Silvio Botelho','CENTRO','JARDIM EQUATORIAL'
 const uns=['u-1','u-2','u-2cia','u-bope','u-cipa','u-cav','u-giro','u-ciptur','u-cipg'];
 for(let i=0;i<90;i++){
   const u=uns[i%uns.length];
-  occ.push({id:'o'+i,numero_bo:'BO-'+String(1000+i),endereco_formatado:'RUA '+(i%7)+', '+i,endereco:'RUA '+(i%7),latitude:i%5?'2.8'+i:null,longitude:i%5?-60.67:null,comandante:'SGT PM TESTE '+(i%3),vtr:'VTR-'+(i%4),data_ocorrencia:'2026-0'+(1+i%3)+'-'+String(1+i%28).padStart(2,'0'),hora_inicial:String(i%24).padStart(2,'0')+':10:00',turno:['MANHÃ','TARDE','NOITE','MADRUGADA',null][i%5],
+  occ.push({id:'o'+i,numero_bo:'BO-'+String(1000+i),endereco_formatado:'RUA '+(i%7)+', '+i,endereco:'RUA '+(i%7),latitude:i%5?'2.8'+i:null,longitude:i%5?-60.67:null,comandante:['SGT PM TESTE ','SGT TESTE ','3º SGT PM TESTE '][i%3]+(i%2),vtr:['VTR-'+(100+i%4),String(100+i%4),(100+i%4)+'-AB'][i%3],data_ocorrencia:'2026-0'+(1+i%3)+'-'+String(1+i%28).padStart(2,'0'),hora_inicial:String(i%24).padStart(2,'0')+':10:00',turno:['MANHÃ','TARDE','NOITE','MADRUGADA',null][i%5],
     tipo_registro:i%4?'BO':'ROP',status_atendimento:'ATENDIDA',ocorrencia:nat[i%nat.length],crime:'',naturezas_itens:i%6===0?[{nome:'FURTO'},{nome:'DANO'}]:[],
     bairro:bairros[i%bairros.length],territorio_bairro:i%3?'CENTRO':null,aisc:'AISC '+(i%3),sisc:'S'+(i%2),setor:null,companhia:null,municipio:'BOA VISTA',
     unidade_id:u==='u-2cia'?'u-2':u,unidade_sigla:'X',subunidade_operacional_id:u==='u-bope'?(i%2?'u-ft':'u-choque'):(u==='u-2cia'?'u-2cia':null),subunidade_operacional_sigla:u==='u-bope'?(i%2?'FORCA_TATICA':'CHOQUE'):null,
@@ -76,10 +76,11 @@ function carregarPainelOriginal(){
   // 1) vendor.mjs é cópia literal e atual dos módulos dos dashboards.
   execFileSync(process.execPath,[path.join(raiz,'scripts','gerar-muse-cpc-vendor.cjs'),'--check'],{stdio:'pipe'});
   const vendor=await import(pathToFileURL(path.join(dir,'vendor.mjs')).href);
-  for(const f of ['naturezas-estatisticas.js','estatistica-indicadores.js','cipa-home.js','cipg-home.js','cpc-indicadores-dashboard.js','dashboard.html'])
+  for(const f of ['naturezas-estatisticas.js','estatistica-indicadores.js','cipa-home.js','cipg-home.js','cpc-indicadores-dashboard.js','dashboard.html','relatorio.html'])
     assert.equal(vendor.ORIGENS[f],createHash('sha256').update(ler(f)).digest('hex'),'vendor desatualizado: '+f);
 
   const N=await import(pathToFileURL(path.join(dir,'nucleo.mjs')).href);
+  const vendorNomes=o=>vendor.carregarModulosDashboard().naturezas.nomes(o);
   const token='Tk_'+'a1B2c3D4'.repeat(6);
   let segredo=createHash('sha256').update(token).digest('hex');
   const logs=[];
@@ -194,8 +195,8 @@ function carregarPainelOriginal(){
     const base=(await leitor.ocorrencias('2026-01-01','2026-03-31')).filter(x=>x.cavalaria_classe_registro!=='ATIVIDADE');
     assert.equal(L.total_encontrado,base.length);assert.equal(L.ocorrencias.length,10);assert.equal(L.total_paginas,Math.ceil(base.length/10));
     const o=L.ocorrencias[0];
-    assert.deepEqual(Object.keys(o).sort(),['aisc','bairro','bairro_territorial','comandante','data','endereco','hora','latitude','longitude','natureza_registrada','naturezas','numero_bo','status_atendimento','subunidade','tipo_registro','unidade','vtr'].sort());
-    assert.match(o.numero_bo,/^BO-\d+$/);assert.match(o.endereco,/^RUA /);assert.match(o.vtr,/^VTR-/);assert.match(o.comandante,/TESTE/);
+    assert.deepEqual(Object.keys(o).sort(),['aisc','bairro','bairro_territorial','comandante','data','endereco','hora','latitude','longitude','natureza_registrada','naturezas','numero_bo','status_atendimento','subunidade','tipo_registro','unidade','unidade_territorial','vtr'].sort());
+    assert.match(o.numero_bo,/^BO-\d+$/);assert.match(o.endereco,/^RUA /);assert.match(o.vtr,/10[0-3]/);assert.match(o.comandante,/TESTE/);
     for(let i=1;i<L.ocorrencias.length;i++)assert.ok((L.ocorrencias[i-1].data+L.ocorrencias[i-1].hora)>=(L.ocorrencias[i].data+L.ocorrencias[i].hora),'mais recente primeiro');
     assert.ok(!JSON.stringify(L).includes('PESSOAS_ENVOLVIDAS'),'histórico não sai');
     const p2=await chamar('listar_ocorrencias',{inicio:'2026-01-01',fim:'2026-03-31',limite:10,pagina:2});
@@ -250,6 +251,69 @@ function carregarPainelOriginal(){
     assert.deepEqual(c.grupos.map(g=>[g.categoria,g.autos,g.valor_multas_reais]).sort(),[['Gravíssima',1,880.41],['Média',1,130.16]]);
     const u=await chamar('indicadores_especializados',{unidade:'CIPTUR',inicio:'2026-01-01',fim:'2026-03-31',agrupar_por:'unidade'});
     assert.deepEqual(u.grupos.map(g=>[g.categoria,g.autos,g.valor_multas_reais]),[['CIPTUR',2,1010.57]]);
+  }
+
+  // 8f) Ajustes de 13/12: comandante, VTR, critério, rua, natureza/faixa etária, nacionalidade.
+  {
+    const P2={inicio:'2026-01-01',fim:'2026-03-31'};
+    const base=(await leitor.ocorrencias(P2.inicio,P2.fim)).filter(x=>x.cavalaria_classe_registro!=='ATIVIDADE');
+    // Comandante: "SGT PM X" e "SGT X" contam juntos; "3º SGT PM X" fica separado (regra do relatório).
+    const cmd=await chamar('estatisticas',{...P2,agrupar_por:'comandante',limite:50});
+    const chave=v=>String(v).toUpperCase().replace(/\bPM\b/g,' ').replace(/\b([123])º?\s*SGT\b/g,'$1 SGT').replace(/\s+/g,' ').trim();
+    const esperado={};base.forEach(o=>{const k=chave(o.comandante);esperado[k]=(esperado[k]||0)+1});
+    assert.equal(cmd.grupos.length,Object.keys(esperado).length);
+    assert.equal(cmd.grupos.reduce((t,g)=>t+g.valor,0),base.length);
+    const sgt0=cmd.grupos.find(g=>/^SGT (PM )?TESTE 0$/.test(g.nome));
+    assert.ok(sgt0&&sgt0.valor===esperado['SGT TESTE 0']&&sgt0.grafias_unificadas.length===2,'SGT PM e SGT unificados');
+    assert.ok(cmd.grupos.every(g=>g.nome&&g.unidade&&Number.isFinite(g.valor)));
+    // VTR: "VTR-101", "101" e "101-AB" -> chaves 101, 101, 101AB.
+    const vtr=await chamar('estatisticas',{...P2,agrupar_por:'vtr',limite:50});
+    assert.equal(vtr.grupos.reduce((t,g)=>t+g.valor,0),base.length);
+    assert.equal(vtr.grupos.length,8,'4 números x (sem sufixo, com sufixo AB)');
+    // Comandante com outra medida e por unidade.
+    const pr=await chamar('estatisticas',{...P2,medida:'prisoes',agrupar_por:'comandante',unidade:'2BPM'});
+    assert.ok(pr.grupos.every(g=>g.unidade==='X'||g.unidade));
+    // Critério: os dois números rotulados.
+    const e=await chamar('estatisticas',{...P2,unidade:'2BPM'});
+    const arv=new Set(['u-2','u-2cia']);
+    const emit=base.filter(o=>arv.has(o.unidade_id)||arv.has(o.subunidade_operacional_id));
+    assert.equal(e.criterio.usado,'emitidos');assert.equal(e.total,emit.length);
+    assert.equal(e.criterio.totais.registros_emitidos_pela_unidade,emit.length);
+    assert.equal(e.criterio.totais.somente_bo_emitidos,emit.filter(o=>o.tipo_registro==='BO').length);
+    assert.equal(Object.values(e.criterio.totais.por_tipo_registro).reduce((a,b)=>a+b,0),emit.length);
+    assert.equal(e.criterio.totais.ocorrencias_territoriais,base.filter(o=>o.unidade_territorial_sigla==='2BPM').length);
+    assert.match(e.criterio.rotulos.somente_bo_emitidos,/linha "BO"/);
+    const t=await chamar('estatisticas',{...P2,unidade:'2BPM',criterio:'territorial'});
+    assert.equal(t.total,e.criterio.totais.ocorrencias_territoriais);assert.equal(t.criterio.usado,'territorial');
+    assert.match((await chamar('estatisticas',{...P2,unidade:'CIPA',criterio:'territorial'})).erro,/não tem território/);
+    assert.equal((await chamar('estatisticas',{...P2,unidade:'CIPA'})).criterio.totais.ocorrencias_territoriais,null);
+    assert.ok((await chamar('comparar_periodos',{atual:P2,anterior:{inicio:'2025-10-01',fim:'2025-12-31'},unidade:'2BPM'})).total);
+    const ic=await chamar('indicadores_cpc',{...P2,unidade:'2BPM'});
+    assert.equal(ic.unidades[0].criterio_contagem.totais.registros_emitidos_pela_unidade,ic.unidades[0].indicadores.find(k=>k.rotulo==='Ocorrências').valor,'cartão = emitidos');
+    assert.ok('somente_bo_emitidos' in ic.unidades[0].criterio_contagem.totais);
+    const lst=await chamar('listar_ocorrencias',{...P2,unidade:'2BPM',criterio:'territorial',limite:5});
+    assert.equal(lst.total_encontrado,e.criterio.totais.ocorrencias_territoriais);
+    // CIPTUR: valor total sempre presente, sem agrupamento.
+    const ct=await chamar('indicadores_especializados',{unidade:'CIPTUR',...P2});
+    assert.equal(ct.valor_total_multas_reais,1010.57);assert.equal(ct.detalhes.valor_total_multas_reais,1010.57);
+    const icT=await chamar('indicadores_cpc',{...P2,unidade:'CIPTUR'});
+    assert.equal(icT.unidades[0].multas_transito.valor_total_multas_reais,1010.57);
+    // Rua: igual a rank(d,'endereco') do relatório, com turno e naturezas predominantes.
+    const rua=await chamar('estatisticas',{...P2,agrupar_por:'rua',limite:15});
+    const ruas={};base.forEach(o=>{ruas[o.endereco]=(ruas[o.endereco]||0)+1});
+    assert.deepEqual(rua.grupos.map(g=>[g.categoria,g.valor]),Object.entries(ruas).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,15));
+    assert.ok(rua.grupos.every(g=>g.turno_predominante&&Array.isArray(g.naturezas_predominantes)));
+    // Natureza com faixa etária dos infratores e bairros recorrentes.
+    const nat=await chamar('estatisticas',{...P2,agrupar_por:'natureza',limite:15});
+    const furto=nat.grupos.find(g=>g.categoria==='FURTO'),gF=base.filter(o=>vendorNomes(o).includes('FURTO')),ages=gF.map(o=>Number(o.infrator_idade)).filter(Boolean);
+    assert.equal(furto.faixa_etaria_infratores,Math.min(...ages)+' a '+Math.max(...ages)+' anos');assert.ok(furto.bairros_recorrentes.length>=1);
+    // Nacionalidade por sexo de vítimas e infratores (tabelas do relatório).
+    const inf=await chamar('estatisticas',{...P2,medida:'infratores',agrupar_por:'nacionalidade_sexo'});
+    assert.ok(inf.grupos.length>0&&inf.grupos.every(g=>/ \| (M|F)$/.test(g.categoria)&&!/NÃO INFORMADA/.test(g.categoria)));
+    assert.ok(inf.grupos.some(g=>g.categoria==='VE — VENEZUELANA | M'));
+    const vit=await chamar('estatisticas',{...P2,medida:'vitimas',agrupar_por:'nacionalidade_sexo'});
+    assert.ok(vit.grupos.some(g=>g.categoria==='BR — BRASILEIRA | F'));
+    assert.match((await chamar('estatisticas',{...P2,agrupar_por:'nacionalidade_sexo'})).erro,/medida vitimas ou infratores/);
   }
 
   // 9) Contratos estáticos: Edge só lê; migração só concede leitura e se autoverifica.

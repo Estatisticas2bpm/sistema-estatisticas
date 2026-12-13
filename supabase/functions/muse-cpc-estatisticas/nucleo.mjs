@@ -6,9 +6,10 @@
 import {carregarModulosDashboard} from './vendor.mjs';
 import {LOGOS} from './logos.mjs';
 
-export const VERSAO='1.3.0';
+export const VERSAO='1.4.0';
 const M=carregarModulosDashboard();
 const D=M.dashboard;
+const R=M.relatorio; // auxiliares literais de relatorio.html (relatório padrão)
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const plain=o=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype;
 const keysOk=(o,allowed,required=[])=>plain(o)&&Object.keys(o).every(k=>allowed.includes(k))&&required.every(k=>own(o,k));
@@ -65,7 +66,7 @@ function semanaIso(d){
 }
 const texto=campo=>x=>x[campo];
 const DIM_OCORRENCIAS={
-  natureza:{rotulo:'Natureza estatística (uma vez por BO e categoria, regra do dashboard)',multi:o=>M.naturezas.nomes(o)},
+  natureza:{rotulo:'Natureza estatística (uma vez por BO e categoria, regra do dashboard), com bairros recorrentes e faixa etária dos infratores como no Top 15 do relatório',multi:o=>M.naturezas.nomes(o),extras:'natureza'},
   bairro:{rotulo:'Bairro informado no BO, normalizado como no dashboard',f:x=>D.normalizarBairro(x.bairro)},
   bairro_territorial:{rotulo:'Bairro oficial do território CPC',f:texto('territorio_bairro')},
   aisc:{rotulo:'AISC',f:texto('aisc')},
@@ -92,14 +93,22 @@ const DIM_OCORRENCIAS={
   entorpecentes:{rotulo:'Apreensão de entorpecentes',f:texto('entorpecentes')},
   cavalaria_tipo_atividade:{rotulo:'Tipo de atividade da Cavalaria',f:texto('cavalaria_tipo_atividade')},
   cipa_area_tipo:{rotulo:'Tipo de área (CIPA)',f:texto('cipa_area_tipo')},
-  escola:{rotulo:'Escola',f:x=>String(x.escola_nome||'').replace(/\s+/g,' ').trim()||null}
+  escola:{rotulo:'Escola',f:x=>String(x.escola_nome||'').replace(/\s+/g,' ').trim()||null},
+  // Ranking por comandante/VTR: nome, unidade e quantidade (relatório: "Ocorrências por comandantes de viaturas").
+  comandante:{rotulo:'Comandante da VTR (normalizado como no relatório: "SGT PM X" = "SGT X")',operacional:'comandante'},
+  vtr:{rotulo:'VTR (normalizada: maiúsculas, sem hífen/espaços e sem prefixo VTR)',operacional:'vtr'},
+  // Relatório: "Ruas e avenidas com predominância de ocorrências".
+  rua:{rotulo:'Rua / avenida (campo endereço, como no relatório), com turno e naturezas predominantes',f:x=>R.ehNaoInformadoRel(x.endereco)?null:R.S(x.endereco),extras:'rua'}
 };
 // Dimensões de pessoas: contam pessoas (listaPessoas do dashboard), não BOs.
 const DIM_PESSOAS={
   sexo:{rotulo:'Sexo',f:p=>p.tipo==='ESTADO_RORAIMA'?'ESTADO DE RORAIMA':p.sexo},
   nacionalidade:{rotulo:'Nacionalidade',f:p=>p.tipo==='ESTADO_RORAIMA'?'ESTADO DE RORAIMA':p.nacionalidade},
   faixa_etaria:{rotulo:'Faixa etária (faixas do dashboard)',f:p=>p.tipo==='ESTADO_RORAIMA'?'ESTADO DE RORAIMA':D.faixas[D.faixa(p.idade)],todos:true},
-  tipo:{rotulo:'Tipo (pessoa física ou Estado)',f:p=>p.tipo}
+  tipo:{rotulo:'Tipo (pessoa física ou Estado)',f:p=>p.tipo},
+  // Igual às tabelas "Infratores/Vítimas por nacionalidade" do relatório padrão.
+  nacionalidade_sexo:{rotulo:'País de origem e sexo, como no relatório (exclui nacionalidade não informada e sexo diferente de M/F)',relatorio:true,
+    f:p=>{const n=R.normalizarNacionalidadeRel(p.nacionalidade),sx=R.normalizarSexoRel(p.sexo);return n==='NÃO INFORMADA'||!['M','F'].includes(sx)?null:n+' | '+sx}}
 };
 const DIM_TCOS={
   bairro:DIM_OCORRENCIAS.bairro,bairro_territorial:DIM_OCORRENCIAS.bairro_territorial,aisc:DIM_OCORRENCIAS.aisc,sisc:DIM_OCORRENCIAS.sisc,setor:DIM_OCORRENCIAS.setor,
@@ -196,9 +205,77 @@ function preencherSerie(grupos,tempo,periodo){
   return out;
 }
 
+// ---------------------------------------------------------------- critério de contagem
+// "emitidos": registros lançados pela unidade ou subunidades (unidade lançadora ou
+// subunidade operacional), todos os tipos de registro — critério dos painéis.
+// "territorial": ocorrências no território da unidade (unidade_territorial_sigla),
+// lançadas por qualquer unidade do CPC.
+const CRITERIOS=['emitidos','territorial'];
+const DESC_CRITERIO={
+  emitidos:'Registros emitidos pela unidade (unidade lançadora ou subunidade operacional), todos os tipos de registro (BO, TS, AME etc.). É o critério dos painéis e do total de registros da unidade.',
+  territorial:'Ocorrências territoriais: registradas no território da unidade (unidade territorial), por qualquer unidade do CPC.',
+  somente_bo:'Somente registros do tipo BO emitidos pela unidade. É o número da linha "BO" em "Documentos e indicadores operacionais" do relatório padrão.'
+};
+function siglasTerritorio(escopo,unidades){
+  if(escopo.sigla==='CPC')return null;
+  const ids=descendentes(escopo.unidade.id,unidades);
+  return new Set(unidades.filter(u=>ids.has(String(u.id))).map(siglaDe));
+}
+function basesContagem(todos,escopo,unidades,{incluirAtividades,filtros,fonte}){
+  const semAtiv=rows=>fonte==='ocorrencias'&&!incluirAtividades?rows.filter(x=>x.cavalaria_classe_registro!=='ATIVIDADE'):rows;
+  const emitidos=aplicarFiltros(semAtiv(escopo.filtrar(todos)),filtros,fonte);
+  const siglas=siglasTerritorio(escopo,unidades);
+  const territorial=siglas?aplicarFiltros(semAtiv(todos.filter(x=>siglas.has(String(x.unidade_territorial_sigla||'').trim().toUpperCase()))),filtros,fonte):null;
+  return {emitidos,territorial:territorial&&territorial.length?territorial:(siglas?[]:null),temTerritorio:!!siglas&&todos.some(x=>siglas.has(String(x.unidade_territorial_sigla||'').trim().toUpperCase()))};
+}
+function resumoCriterio(bases,usado,somar,fonte){
+  const out={usado,descricao:DESC_CRITERIO[usado],totais:{registros_emitidos_pela_unidade:arred(somar(bases.emitidos))}};
+  if(fonte==='ocorrencias'){
+    const porTipo={};for(const x of bases.emitidos){const t=String(x.tipo_registro||'NÃO INFORMADO').trim().toUpperCase();porTipo[t]=arred((porTipo[t]||0)+somar([x]))}
+    out.totais.somente_bo_emitidos=arred(somar(bases.emitidos.filter(x=>String(x.tipo_registro||'').trim().toUpperCase()==='BO')));
+    out.totais.por_tipo_registro=porTipo;
+  }
+  out.totais.ocorrencias_territoriais=bases.temTerritorio?arred(somar(bases.territorial||[])):null;
+  out.rotulos={registros_emitidos_pela_unidade:DESC_CRITERIO.emitidos,...(fonte==='ocorrencias'?{somente_bo_emitidos:DESC_CRITERIO.somente_bo}:{}),ocorrencias_territoriais:bases.temTerritorio?DESC_CRITERIO.territorial:'Não se aplica: a unidade não tem território próprio.'};
+  out.orientacao='Ao citar números, informe o critério. Se "total" divergir de outro documento, compare com os demais totais rotulados acima.';
+  return out;
+}
+
+// Agrupamento por comandante/VTR com nome exibido, unidade e quantidade.
+function chaveVtr(v){return R.chaveEstatisticaRel(v).replace(/^VTR\b\s*/,'').replace(/\s+/g,'')}
+function agruparOperacional(rows,tipo,medida,limite){
+  const grupos=new Map();let naoInformado=0;
+  for(const x of rows){
+    const bruto=tipo==='comandante'?x.comandante:x.vtr,v=medida.f(x);
+    if(R.ehNaoInformadoRel(bruto)){naoInformado+=v;continue}
+    const k=tipo==='comandante'?R.chaveComandanteRel(bruto):chaveVtr(bruto);
+    if(!k){naoInformado+=v;continue}
+    const rot=tipo==='comandante'?R.rotuloComandanteRel(bruto):R.S(bruto).toUpperCase();
+    let g=grupos.get(k);if(!g){g={valor:0,rotulos:{},unidades:{}};grupos.set(k,g)}
+    g.valor+=v;g.rotulos[rot]=(g.rotulos[rot]||0)+1;const u=x.unidade_sigla||'NÃO INFORMADA';g.unidades[u]=(g.unidades[u]||0)+1;
+  }
+  const mais=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'pt-BR'));
+  const todos=[...grupos.entries()].map(([chave,g])=>{const us=mais(g.unidades);return {categoria:mais(g.rotulos)[0][0],nome:mais(g.rotulos)[0][0],unidade:us[0][0],valor:arred(g.valor),
+    ...(us.length>1?{unidades:us.map(([sigla,registros])=>({sigla,registros}))}:{}),...(Object.keys(g.rotulos).length>1?{grafias_unificadas:Object.keys(g.rotulos).sort()}:{})}})
+    .filter(g=>g.valor!==0).sort((a,b)=>b.valor-a.valor||a.nome.localeCompare(b.nome,'pt-BR'));
+  return {grupos:todos.slice(0,limite),total_grupos:todos.length,nao_informado:arred(naoInformado)};
+}
+// Colunas extras do relatório padrão para natureza (Top 15) e rua.
+function extrasGrupo(tipo,categoria,rows){
+  if(tipo==='natureza'){
+    const g=rows.filter(y=>R.naturezasOcorrenciaRel(y).includes(categoria)),ages=g.map(y=>R.N(y.infrator_idade)).filter(Boolean);
+    return {bairros_recorrentes:R.rank(g,'bairro',2).map(z=>z[0]),faixa_etaria_infratores:ages.length?Math.min(...ages)+' a '+Math.max(...ages)+' anos':'NI'};
+  }
+  if(tipo==='rua'){
+    const g=rows.filter(y=>R.S(y.endereco)===categoria);
+    return {turno_predominante:R.rank(g,'turno',1)[0]?.[0]||'NI',naturezas_predominantes:R.rankNaturezasRel(g,2).map(z=>z[0])};
+  }
+  return {};
+}
+
 const FONTES=['ocorrencias','tcos'];
 function validarConsulta(a,extra=[]){
-  const campos=['fonte','unidade','medida','agrupar_por','filtros','limite','incluir_atividades_cavalaria',...extra];
+  const campos=['fonte','unidade','medida','agrupar_por','filtros','limite','incluir_atividades_cavalaria','criterio',...extra];
   if(!plain(a)||!Object.keys(a).every(k=>campos.includes(k)))throw new ErroEntrada('Parâmetro não suportado. Use consultar_dicionario.');
   const fonte=a.fonte===undefined?'ocorrencias':a.fonte;
   if(!FONTES.includes(fonte))throw new ErroEntrada('fonte deve ser ocorrencias ou tcos.');
@@ -210,36 +287,48 @@ function validarConsulta(a,extra=[]){
   if(dimNome!==undefined){
     if(typeof dimNome!=='string')throw new ErroEntrada('agrupar_por inválido.');
     if(medida.tipo==='pessoas'){if(!own(DIM_PESSOAS,dimNome))throw new ErroEntrada('Para vítimas/infratores, agrupe por: '+Object.keys(DIM_PESSOAS).join(', '));dim=DIM_PESSOAS[dimNome]}
-    else{const tab=fonte==='tcos'?DIM_TCOS:DIM_OCORRENCIAS;if(!own(tab,dimNome))throw new ErroEntrada('Dimensão desconhecida: '+dimNome.slice(0,40));dim=tab[dimNome]}
+    else{const tab=fonte==='tcos'?DIM_TCOS:DIM_OCORRENCIAS;if(!own(tab,dimNome))throw new ErroEntrada('Dimensão desconhecida: '+dimNome.slice(0,40)+(own(DIM_PESSOAS,dimNome)?' (use medida vitimas ou infratores)':''));dim=tab[dimNome]}
   }
+  const criterio=a.criterio===undefined?'emitidos':a.criterio;
+  if(!CRITERIOS.includes(criterio))throw new ErroEntrada('criterio deve ser emitidos ou territorial.');
   const limite=a.limite===undefined?50:a.limite;
   if(!Number.isSafeInteger(limite)||limite<1||limite>500)throw new ErroEntrada('limite deve ser inteiro entre 1 e 500.');
   if(a.incluir_atividades_cavalaria!==undefined&&typeof a.incluir_atividades_cavalaria!=='boolean')throw new ErroEntrada('incluir_atividades_cavalaria deve ser booleano.');
   if(a.unidade!==undefined&&(typeof a.unidade!=='string'||a.unidade.length>40))throw new ErroEntrada('unidade inválida.');
-  return {fonte,medidaNome,medida,dimNome,dim,limite,filtros:a.filtros,unidade:a.unidade,incluirAtividades:a.incluir_atividades_cavalaria===true};
+  return {fonte,medidaNome,medida,dimNome,dim,limite,filtros:a.filtros,unidade:a.unidade,incluirAtividades:a.incluir_atividades_cavalaria===true,criterio};
 }
 
 async function calcular(leitor,q,periodo){
   const unidades=await leitor.unidades();
   const escopo=filtroUnidade(unidades,q.unidade);
-  let rows=escopo.filtrar(q.fonte==='tcos'?await leitor.tcos(periodo.inicio,periodo.fim):await leitor.ocorrencias(periodo.inicio,periodo.fim));
-  let atividadesExcluidas=0;
-  if(q.fonte==='ocorrencias'&&!q.incluirAtividades){
-    // Mesmo critério dos cartões do CPC (estatistica-indicadores.js).
-    const antes=rows.length;rows=rows.filter(x=>x.cavalaria_classe_registro!=='ATIVIDADE');atividadesExcluidas=antes-rows.length;
-  }
-  rows=aplicarFiltros(rows,q.filtros,q.fonte);
-  let base=rows,medida=q.medida;
-  if(medida.tipo==='pessoas'){base=D.listaPessoas(rows,medida.papel);medida={...medida,f:()=>1}}
-  const total=arred(base.reduce((s,x)=>s+medida.f(x),0));
-  const out={fonte:q.fonte,unidade:escopo.sigla,periodo:{inicio:periodo.inicio,fim:periodo.fim},medida:q.medidaNome,medida_descricao:q.medida.rotulo,total};
+  const todos=q.fonte==='tcos'?await leitor.tcos(periodo.inicio,periodo.fim):await leitor.ocorrencias(periodo.inicio,periodo.fim);
+  const bases=basesContagem(todos,escopo,unidades,{incluirAtividades:q.incluirAtividades,filtros:q.filtros,fonte:q.fonte});
+  if(q.criterio==='territorial'&&!bases.temTerritorio)throw new ErroEntrada('A unidade '+escopo.sigla+' não tem território próprio; use criterio=emitidos.');
+  const rows=q.criterio==='territorial'?bases.territorial:bases.emitidos;
+  const atividadesExcluidas=q.fonte==='ocorrencias'&&!q.incluirAtividades?escopo.filtrar(todos).filter(x=>x.cavalaria_classe_registro==='ATIVIDADE').length:0;
+  // Pessoas: listaPessoas do dashboard; nacionalidade_sexo usa pessoasRelatorio do relatório padrão.
+  const pessoas=(r,papel,rel)=>rel?R.pessoasRelatorio(r,papel):D.listaPessoas(r,papel);
+  const ehPessoas=q.medida.tipo==='pessoas',rel=ehPessoas&&q.dim?.relatorio===true;
+  const medida=ehPessoas?{...q.medida,f:()=>1}:q.medida;
+  const somar=r=>(ehPessoas?pessoas(r,q.medida.papel,rel):r).reduce((t,x)=>t+medida.f(x),0);
+  const base=ehPessoas?pessoas(rows,q.medida.papel,rel):rows;
+  const total=arred(base.reduce((t,x)=>t+medida.f(x),0));
+  const out={fonte:q.fonte,unidade:escopo.sigla,periodo:{inicio:periodo.inicio,fim:periodo.fim},medida:q.medidaNome,medida_descricao:q.medida.rotulo,total,
+    criterio:resumoCriterio(bases,q.criterio,somar,q.fonte)};
   if(q.fonte==='ocorrencias'){out.registros_considerados=rows.length;out.atividades_cavalaria_excluidas=atividadesExcluidas}
   if(q.dim){
-    const g=agrupar(base,{dim:q.dim,medida,limite:q.dim.tempo?100000:q.limite});
     out.agrupado_por=q.dimNome;out.agrupamento_descricao=q.dim.rotulo;
-    out.grupos=q.dim.tempo?preencherSerie(g.grupos,q.dim.tempo,periodo):g.grupos;
-    out.total_grupos=q.dim.tempo?out.grupos.length:g.total_grupos;out.nao_informado=g.nao_informado;
-    if(q.dimNome==='natureza')out.observacao='Um BO com várias naturezas conta uma vez em cada categoria; a soma dos grupos pode superar o total.';
+    if(q.dim.operacional){
+      const g=agruparOperacional(rows,q.dim.operacional,medida,q.limite);
+      out.grupos=g.grupos;out.total_grupos=g.total_grupos;out.nao_informado=g.nao_informado;
+      out.observacao='Ranking com nome exibido (grafia mais frequente), unidade predominante e quantidade; grafias da mesma pessoa/VTR são unificadas.';
+    }else{
+      const g=agrupar(base,{dim:q.dim,medida,limite:q.dim.tempo?100000:q.limite});
+      out.grupos=q.dim.tempo?preencherSerie(g.grupos,q.dim.tempo,periodo):g.grupos;
+      out.total_grupos=q.dim.tempo?out.grupos.length:g.total_grupos;out.nao_informado=g.nao_informado;
+      if(q.dim.extras)out.grupos=out.grupos.map(x=>({...x,...extrasGrupo(q.dim.extras,x.categoria,rows)}));
+      if(q.dimNome==='natureza')out.observacao='Um BO com várias naturezas conta uma vez em cada categoria; a soma dos grupos pode superar o total. faixa_etaria_infratores e bairros_recorrentes seguem o Top 15 do relatório padrão.';
+    }
   }
   return out;
 }
@@ -249,6 +338,18 @@ const ESPECIALIZADAS=['CIPA','CIPG','GIRO','CAVALARIA','CIPTUR'];
 async function lerEspecializada(leitor,tipo,p){
   try{return {status:'ok',data:await leitor.especializada(tipo,p.inicio,p.fim)}}
   catch(e){if(e instanceof ErroEntrada)throw e;return {status:'erro'}}
+}
+function valoresCiptur(autos){
+  const a=autos||[],comValor=a.filter(x=>x.valor_snapshot!==null&&x.valor_snapshot!==undefined&&x.valor_snapshot!=='');
+  return {valor_total_multas_reais:arred(comValor.reduce((t,x)=>t+D.num(x.valor_snapshot),0)),autos_com_valor:comValor.length,autos_sem_valor:a.length-comValor.length,
+    pontos_total:a.reduce((t,x)=>t+D.num(x.pontos_snapshot),0),testes_etilometro:a.filter(x=>x.houve_teste_etilometro===true).length,
+    fonte_valor:'valor_snapshot de ciptur_autos_infracao (valor da infração gravado no auto)'};
+}
+// Totais rotulados por critério para os cartões (Ocorrências = registros emitidos, sem atividades da Cavalaria).
+function criterioCartao(occ,u,unidades){
+  const escopo=siglaDe(u)==='CPC'?{sigla:'CPC',filtrar:r=>r||[]}:{sigla:siglaDe(u),unidade:u,filtrar:r=>{const ids=descendentes(u.id,unidades);return (r||[]).filter(x=>ids.has(String(x.unidade_id||''))||ids.has(String(x.subunidade_operacional_id||'')))}};
+  const c=resumoCriterio(basesContagem(occ,escopo,unidades,{incluirAtividades:false,fonte:'ocorrencias'}),'emitidos',r=>r.length,'ocorrencias');
+  return {...c,observacao:'O cartão "Ocorrências" usa registros_emitidos_pela_unidade (todos os tipos de registro, sem atividades da Cavalaria).'};
 }
 async function indicadoresCpc(leitor,args){
   if(!keysOk(args,['inicio','fim','unidade'],['inicio','fim']))throw new ErroEntrada('Use inicio, fim e, opcionalmente, unidade.');
@@ -279,10 +380,13 @@ async function indicadoresCpc(leitor,args){
       extra={status:'ok',data:{servicos,eventos:(extra.data.eventos||[]).filter(x=>sids.has(String(x.servico_id)))}};
     }
     const cards=M.indicadores.cards(sigla,filtrar(occ),filtrar(tcos),extra);
-    return {unidade:sigla,nome:u.nome||sigla,indicadores:cards.map(k=>({rotulo:k.rotulo,valor:k.valor==null?null:arred(Number(k.valor)),fonte:k.fonte})),...(extra.status==='erro'?{aviso:'Fonte especializada indisponível nesta consulta; valores nulos não significam zero.'}:{})};
+    return {unidade:sigla,nome:u.nome||sigla,indicadores:cards.map(k=>({rotulo:k.rotulo,valor:k.valor==null?null:arred(Number(k.valor)),fonte:k.fonte})),
+      criterio_contagem:criterioCartao(occ,u,unidades),
+      ...(sigla==='CIPTUR'&&extra.status==='ok'?{multas_transito:valoresCiptur(extra.data)}:{}),
+      ...(extra.status==='erro'?{aviso:'Fonte especializada indisponível nesta consulta; valores nulos não significam zero.'}:{})};
   });
   const consolidado=M.indicadores.cards('CPC',occ,tcos,null).map(k=>({rotulo:k.rotulo,valor:k.valor,fonte:k.fonte}));
-  return {periodo:{inicio:p.inicio,fim:p.fim},cpc_consolidado:consolidado,unidades:cartoes,
+  return {periodo:{inicio:p.inicio,fim:p.fim},cpc_consolidado:consolidado,criterio_contagem_cpc:criterioCartao(occ,cpc,unidades),unidades:cartoes,
     observacao:'Mesmos cartões do painel do CPC. Recortes de subunidades do BOPE repetem BOs do BOPE e não devem ser somados. Serviços, abordagens e fiscalizações têm datas e fontes próprias e não são somados às ocorrências.'};
 }
 
@@ -314,17 +418,12 @@ async function indicadoresEspecializados(leitor,args){
   if(tipo==='CIPA')detalhes=M.cipa.indicadores(occ.filter(x=>x.cavalaria_classe_registro!=='ATIVIDADE'),extra.data);
   else if(tipo==='CIPG')detalhes=M.cipg.indicadores(extra.data);
   else if(tipo==='GIRO')detalhes=M.indicadores.giro(extra.data);
-  else if(tipo==='CIPTUR'){
-    // Valor gravado no auto no momento da autuação (valor_snapshot do cadastro).
-    const autos=extra.data||[],comValor=autos.filter(x=>x.valor_snapshot!==null&&x.valor_snapshot!==undefined&&x.valor_snapshot!=='');
-    detalhes={...M.indicadores.ciptur(autos),valor_total_multas_reais:arred(comValor.reduce((t,x)=>t+D.num(x.valor_snapshot),0)),
-      autos_com_valor:comValor.length,autos_sem_valor:autos.length-comValor.length,pontos_total:autos.reduce((t,x)=>t+D.num(x.pontos_snapshot),0),
-      testes_etilometro:autos.filter(x=>x.houve_teste_etilometro===true).length,
-      fonte_valor:'valor_snapshot de ciptur_autos_infracao (valor da infração gravado no auto)'};
-  }
+  else if(tipo==='CIPTUR')detalhes={...M.indicadores.ciptur(extra.data),...valoresCiptur(extra.data)};
   else detalhes={...M.indicadores.cavalaria(extra.data),aviso:'Serviços legados da Cavalaria; a fonte principal são os BOs/PPEs do cadastro unificado (cartões acima).'};
   const serie=M.cpc.serieEspecializada(tipo,extra,p.inicio,p.fim);
-  const out={unidade:tipo,periodo:{inicio:p.inicio,fim:p.fim},indicadores:cards,detalhes,serie:serie?{rotulo:serie.rotulo,agrupamento:serie.agrupamento,pontos:serie.series}:null};
+  const out={unidade:tipo,periodo:{inicio:p.inicio,fim:p.fim},indicadores:cards,
+    ...(tipo==='CIPTUR'?{valor_total_multas_reais:detalhes.valor_total_multas_reais}:{}),
+    criterio_contagem:criterioCartao(await leitor.ocorrencias(p.inicio,p.fim),escopo.unidade,unidades),detalhes,serie:serie?{rotulo:serie.rotulo,agrupamento:serie.agrupamento,pontos:serie.series}:null};
   if(args.agrupar_por!==undefined){
     let rows,f,peso=()=>1;
     if(tipo==='CIPA'){rows=extra.data.fauna||[];peso=x=>D.num(x.quantidade);f=args.agrupar_por==='especie'?x=>x.nome_comum:x=>String(x.data_registro||'').slice(0,7)||null}
@@ -385,7 +484,7 @@ const txt=v=>{const t=String(v??'').replace(/\s+/g,' ').trim();return t&&!D.ehNa
 const coord=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null};
 const ordemBo=o=>String(o.data_ocorrencia||'').slice(0,10)+' '+String(o.hora_inicial||'').slice(0,8);
 async function listarOcorrencias(leitor,args){
-  const campos=['inicio','fim','unidade','filtros','numero_bo','endereco','limite','pagina','incluir_atividades_cavalaria','completo'];
+  const campos=['inicio','fim','unidade','filtros','numero_bo','endereco','limite','pagina','incluir_atividades_cavalaria','completo','criterio'];
   if(!plain(args)||!Object.keys(args).every(k=>campos.includes(k)))throw new ErroEntrada('Parâmetro não suportado em listar_ocorrencias. Use: '+campos.join(', ')+'.');
   const p=validarPeriodo({inicio:args.inicio,fim:args.fim});
   const teto=args.completo===true?MAX_COMPLETO:MAX_LISTA;
@@ -397,24 +496,27 @@ async function listarOcorrencias(leitor,args){
   if(args.unidade!==undefined&&(typeof args.unidade!=='string'||args.unidade.length>40))throw new ErroEntrada('unidade inválida.');
   if(args.incluir_atividades_cavalaria!==undefined&&typeof args.incluir_atividades_cavalaria!=='boolean')throw new ErroEntrada('incluir_atividades_cavalaria deve ser booleano.');
   if(args.completo!==undefined&&typeof args.completo!=='boolean')throw new ErroEntrada('completo deve ser booleano.');
+  const criterio=args.criterio===undefined?'emitidos':args.criterio;
+  if(!CRITERIOS.includes(criterio))throw new ErroEntrada('criterio deve ser emitidos ou territorial.');
   const unidades=await leitor.unidades();
   const escopo=filtroUnidade(unidades,args.unidade);
-  let rows=escopo.filtrar(await leitor.ocorrencias(p.inicio,p.fim));
-  let atividadesExcluidas=0;
-  if(args.incluir_atividades_cavalaria!==true){const antes=rows.length;rows=rows.filter(x=>x.cavalaria_classe_registro!=='ATIVIDADE');atividadesExcluidas=antes-rows.length}
-  rows=aplicarFiltros(rows,args.filtros,'ocorrencias');
+  const todos=await leitor.ocorrencias(p.inicio,p.fim);
+  const bases=basesContagem(todos,escopo,unidades,{incluirAtividades:args.incluir_atividades_cavalaria===true,filtros:args.filtros,fonte:'ocorrencias'});
+  if(criterio==='territorial'&&!bases.temTerritorio)throw new ErroEntrada('A unidade '+escopo.sigla+' não tem território próprio; use criterio=emitidos.');
+  let rows=criterio==='territorial'?bases.territorial:bases.emitidos;
+  const atividadesExcluidas=args.incluir_atividades_cavalaria!==true?escopo.filtrar(todos).filter(x=>x.cavalaria_classe_registro==='ATIVIDADE').length:0;
   if(args.numero_bo!==undefined){const k=chave(args.numero_bo.trim());rows=rows.filter(o=>chave(o.numero_bo||'').includes(k))}
   if(args.endereco!==undefined){const k=chave(args.endereco.trim());rows=rows.filter(o=>chave(o.endereco_formatado||'').includes(k)||chave(o.endereco||'').includes(k))}
   rows=[...rows].sort((a,b)=>ordemBo(b).localeCompare(ordemBo(a))||String(b.numero_bo||'').localeCompare(String(a.numero_bo||'')));
   const ini=(pagina-1)*limite,sel=rows.slice(ini,ini+limite);
   let completos=null;
   if(args.completo===true&&sel.length){const r=await leitor.completas(sel.map(o=>String(o.id)));completos=new Map(r.map(x=>[String(x.id),x]))}
-  return {periodo:{inicio:p.inicio,fim:p.fim},unidade:escopo.sigla,total_encontrado:rows.length,pagina,por_pagina:limite,total_paginas:Math.ceil(rows.length/limite),
+  return {periodo:{inicio:p.inicio,fim:p.fim},unidade:escopo.sigla,total_encontrado:rows.length,criterio:resumoCriterio(bases,criterio,r=>r.length,'ocorrencias'),pagina,por_pagina:limite,total_paginas:Math.ceil(rows.length/limite),
     atividades_cavalaria_excluidas:atividadesExcluidas,
     ocorrencias:sel.map(o=>({
       numero_bo:txt(o.numero_bo),data:o.data_ocorrencia?String(o.data_ocorrencia).slice(0,10):null,hora:o.hora_inicial?String(o.hora_inicial).slice(0,5):null,
       naturezas:M.naturezas.nomes(o),natureza_registrada:txt(o.ocorrencia),tipo_registro:txt(o.tipo_registro),status_atendimento:txt(o.status_atendimento),
-      unidade:txt(o.unidade_sigla),subunidade:txt(o.subunidade_operacional_sigla),
+      unidade:txt(o.unidade_sigla),subunidade:txt(o.subunidade_operacional_sigla),unidade_territorial:txt(o.unidade_territorial_sigla),
       bairro:txt(o.bairro),bairro_territorial:txt(o.territorio_bairro),aisc:txt(o.aisc),
       endereco:txt(o.endereco_formatado)||txt(o.endereco),latitude:coord(o.latitude),longitude:coord(o.longitude),
       comandante:txt(o.comandante),vtr:txt(o.vtr),
@@ -509,7 +611,10 @@ async function dicionario(leitor){
       'Período máximo de 366 dias por consulta.',
       'listar_ocorrencias devolve BOs individuais (número, data, hora, naturezas, bairro, unidade, endereço, coordenadas, comandante e VTR), no máximo '+MAX_LISTA+' por página; com completo=true traz todos os campos cadastrados, no máximo '+MAX_COMPLETO+' por página.',
       'detalhar_ocorrencia devolve o cadastro completo de um BO (histórico, observações, guarnição, pessoas envolvidas, apreensões) e os registros vinculados (TCO, CIPA).',
-      'Para relatórios, use identidade_visual(unidade): traz logos, cabeçalho da capa e seções do modelo de cada unidade.'
+      'Para relatórios, use identidade_visual(unidade): traz logos, cabeçalho da capa e seções do modelo de cada unidade.',
+      'Critério de contagem: toda contagem traz criterio.totais com registros_emitidos_pela_unidade (todos os tipos: BO, TS, AME...), somente_bo_emitidos (linha "BO" do relatório) e ocorrencias_territoriais (território da unidade, qualquer unidade lançadora). Cite sempre o critério.',
+      'Rankings: agrupar_por comandante (nome normalizado como no relatório) ou vtr devolve nome, unidade e quantidade sem paginar BOs.',
+      'Seções do relatório padrão: agrupar_por rua (turno e naturezas predominantes), natureza (bairros recorrentes e faixa etária dos infratores) e, com medida vitimas ou infratores, nacionalidade_sexo.'
     ]
   };
 }
@@ -524,7 +629,8 @@ const CONSULTA={
   agrupar_por:{type:'string',description:'Dimensão (consultar_dicionario).'},
   filtros:{type:'object',properties:Object.fromEntries(Object.keys(FILTROS).map(k=>[k,{type:'string'}])),additionalProperties:false},
   limite:{type:'integer',minimum:1,maximum:500},
-  incluir_atividades_cavalaria:{type:'boolean'}
+  incluir_atividades_cavalaria:{type:'boolean'},
+  criterio:{type:'string',enum:CRITERIOS,description:'emitidos (padrão): registros emitidos pela unidade, todos os tipos; territorial: ocorrências no território da unidade. A resposta sempre traz os dois totais rotulados e o total somente de BO.'}
 };
 const RO={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
 export const FERRAMENTAS=[

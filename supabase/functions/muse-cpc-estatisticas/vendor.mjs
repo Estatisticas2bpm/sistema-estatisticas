@@ -1,13 +1,14 @@
 // ARQUIVO GERADO por scripts/gerar-muse-cpc-vendor.cjs — não editar à mão.
 // Código literal dos dashboards do SIE-CPC, executado em sandbox sem DOM.
 // Origem: dashboard.html sha256=e50ef7911f20a7f142c1216db581f2cf9549489875d996c273ec0468f702ec21
+// Origem: relatorio.html sha256=ffa345d6bd69b212a5986acf06ea7a2868a141e5e99790d89b272b3388b8a6b4
 // Origem: naturezas-estatisticas.js sha256=739ae9c433c8c9d9495af0fc49972a4f0ad9bfdfe80498c43899b6656fea27fd
 // Origem: estatistica-indicadores.js sha256=cc42fecc655e221836c79506581ec0e27bdf44fa051349cb78419b8571fe4cee
 // Origem: cipa-home.js sha256=56d6298e236195286dcbf5ff67bf006bf9c26b6c563e296606aaf89bb6973ea0
 // Origem: cipg-home.js sha256=23f615ccd25168a84a1e33582496401e5c60db5d28dea7bdbea5b9468e02cc1f
 // Origem: cpc-indicadores-dashboard.js sha256=7eb72f79d9815e36fb3e5e9713af142e2a41e19257f877f4df5c74a3ca0bc2ed
 
-export const ORIGENS={"dashboard.html":"e50ef7911f20a7f142c1216db581f2cf9549489875d996c273ec0468f702ec21","naturezas-estatisticas.js":"739ae9c433c8c9d9495af0fc49972a4f0ad9bfdfe80498c43899b6656fea27fd","estatistica-indicadores.js":"cc42fecc655e221836c79506581ec0e27bdf44fa051349cb78419b8571fe4cee","cipa-home.js":"56d6298e236195286dcbf5ff67bf006bf9c26b6c563e296606aaf89bb6973ea0","cipg-home.js":"23f615ccd25168a84a1e33582496401e5c60db5d28dea7bdbea5b9468e02cc1f","cpc-indicadores-dashboard.js":"7eb72f79d9815e36fb3e5e9713af142e2a41e19257f877f4df5c74a3ca0bc2ed"};
+export const ORIGENS={"dashboard.html":"e50ef7911f20a7f142c1216db581f2cf9549489875d996c273ec0468f702ec21","relatorio.html":"ffa345d6bd69b212a5986acf06ea7a2868a141e5e99790d89b272b3388b8a6b4","naturezas-estatisticas.js":"739ae9c433c8c9d9495af0fc49972a4f0ad9bfdfe80498c43899b6656fea27fd","estatistica-indicadores.js":"cc42fecc655e221836c79506581ec0e27bdf44fa051349cb78419b8571fe4cee","cipa-home.js":"56d6298e236195286dcbf5ff67bf006bf9c26b6c563e296606aaf89bb6973ea0","cipg-home.js":"23f615ccd25168a84a1e33582496401e5c60db5d28dea7bdbea5b9468e02cc1f","cpc-indicadores-dashboard.js":"7eb72f79d9815e36fb3e5e9713af142e2a41e19257f877f4df5c74a3ca0bc2ed"};
 
 export function carregarModulosDashboard(){
  const sandbox={};
@@ -704,12 +705,61 @@ export function carregarModulosDashboard(){
   }
   return {num,norm,faixas,ehNaoInformado,dadosPessoaInformados,chaveOcorrencia,normalizarBairro,rank,listaPessoas,faixa};
  })();
+ // ---- relatorio.html (auxiliares do relatório padrão)
+ const relatorio=(function(){
+  const N=v=>Number(v)||0,S=v=>(v??'').toString().trim();void N;
+  const SieNaturezasEstatisticas=sandbox.SieNaturezasEstatisticas;void SieNaturezasEstatisticas;
+  function ehNaoInformadoRel(v){let z=S(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();return !z||['NI','N/I','N','NA','NAO INFORMADO','NÃO INFORMADO'].includes(z)}
+  function rank(a,k,max=999){let m={};a.forEach(x=>{let bruto=typeof k==='function'?k(x):x[k];if(ehNaoInformadoRel(bruto))return;let z=S(bruto);m[z]=(m[z]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,max)}
+  function chaveEstatisticaRel(v){return S(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[—–-]+/g,' ').replace(/[^A-Z0-9ºª ]+/g,' ').replace(/\s+/g,' ').trim()}
+  function normalizarNacionalidadeRel(v){
+  if(ehNaoInformadoRel(v))return 'NÃO INFORMADA';
+  const original=S(v),k=chaveEstatisticaRel(original);
+  if(/^(BR|BRA)( |$)/.test(k)||k.includes('BRASIL'))return 'BR — BRASILEIRA';
+  if(/^(VE|VEN)( |$)/.test(k)||k.includes('VENEZUEL'))return 'VE — VENEZUELANA';
+  if(/^(GY|GUI)( |$)/.test(k)||k.includes('GUYANA')||k.includes('GUIANA'))return 'GY — GUIANENSE';
+  if(/^(SR)( |$)/.test(k)||k.includes('SURINAME'))return 'SR — SURINAME';
+  if(/^(CU)( |$)/.test(k)||k.includes('CUBA'))return 'CU — CUBANA';
+  return original.toUpperCase();
+}
+  function normalizarSexoRel(v){
+  if(ehNaoInformadoRel(v))return 'NÃO INFORMADO';
+  const k=chaveEstatisticaRel(v);
+  if(['M','MASC','MASCULINO','HOMEM'].includes(k))return 'M';
+  if(['F','FEM','FEMININO','MULHER'].includes(k))return 'F';
+  if(['O','OUTRO','OUTROS'].includes(k))return 'OUTRO';
+  return S(v).toUpperCase();
+}
+  function naturezasOcorrenciaRel(o){return SieNaturezasEstatisticas.nomes(o)}
+  function rankNaturezasRel(registros,limit=999){return SieNaturezasEstatisticas.rank(registros,limit)}
+  function ehMariaDaPenhaRel(o){return naturezasOcorrenciaRel(o).includes('MARIA DA PENHA / VIOLÊNCIA DOMÉSTICA')}
+  function chaveComandanteRel(v){return chaveEstatisticaRel(v).replace(/\bPM\b/g,' ').replace(/\b([123])º?\s*SGT\b/g,'$1 SGT').replace(/\bSARGENTO\b/g,'SGT').replace(/\bCABO\b/g,'CB').replace(/\bSOLDADO\b/g,'SD').replace(/\s+/g,' ').trim()}
+  function rotuloComandanteRel(v){return S(v).replace(/\s+/g,' ').trim().toUpperCase().replace(/\bSARGENTO\b/g,'SGT').replace(/\bCABO\b/g,'CB').replace(/\bSOLDADO\b/g,'SD')}
+  function comandantesAgrupadosRel(registros){
+  const m=new Map();
+  (registros||[]).forEach(o=>{if(ehNaoInformadoRel(o.comandante))return;const chave=chaveComandanteRel(o.comandante);if(!chave)return;let item=m.get(chave);if(!item){item={nome:rotuloComandanteRel(o.comandante),registros:[],rotulos:{}};m.set(chave,item)}item.registros.push(o);const r=rotuloComandanteRel(o.comandante);item.rotulos[r]=(item.rotulos[r]||0)+1});
+  return[...m.values()].map(x=>{x.nome=Object.entries(x.rotulos).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'pt-BR'))[0]?.[0]||x.nome;return x}).sort((a,b)=>b.registros.length-a.registros.length||a.nome.localeCompare(b.nome,'pt-BR'));
+}
+  function docsComTco(registros,tcos){let m=Object.fromEntries(rank(registros,'tipo_registro'));m.TCO=(m.TCO||0)+tcos.length;return Object.entries(m).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))}
+  function pessoaRelTemDado(p){return p?.tipo==='ESTADO_RORAIMA'||[p?.nacionalidade,p?.sexo,p?.idade].some(v=>!ehNaoInformadoRel(v))}
+  function pessoasRelatorio(d,prefix){
+  const chave=prefix==='vitima'?'vitimas':'infratores',lista=[];
+  d.forEach(x=>{
+    const principal={tipo:prefix==='vitima'?x.vitima_tipo:'PESSOA_FISICA',nacionalidade:x[prefix+'_nacionalidade'],sexo:x[prefix+'_sexo'],idade:x[prefix+'_idade']};
+    if(pessoaRelTemDado(principal))lista.push(principal);
+    const texto=String(x.observacao_final||''),marca='[[PESSOAS_ENVOLVIDAS]]',pos=texto.indexOf(marca);
+    if(pos>=0)try{const dados=JSON.parse(texto.slice(pos+marca.length));lista.push(...(dados[chave]||[]).filter(pessoaRelTemDado))}catch(_){}
+  });return lista;
+}
+  return {N,S,ehNaoInformadoRel,rank,chaveEstatisticaRel,normalizarNacionalidadeRel,normalizarSexoRel,naturezasOcorrenciaRel,rankNaturezasRel,ehMariaDaPenhaRel,chaveComandanteRel,rotuloComandanteRel,comandantesAgrupadosRel,docsComTco,pessoaRelTemDado,pessoasRelatorio};
+ })();
  return Object.freeze({
   naturezas:sandbox.SieNaturezasEstatisticas,
   indicadores:sandbox.EstatisticaIndicadores,
   cipa:sandbox.CipaHome,
   cipg:sandbox.CipgHome,
   cpc:sandbox.CpcIndicadoresDashboard,
-  dashboard:Object.freeze(helpers)
+  dashboard:Object.freeze(helpers),
+  relatorio:Object.freeze(relatorio)
  });
 }
