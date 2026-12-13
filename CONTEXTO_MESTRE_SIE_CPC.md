@@ -1075,3 +1075,9 @@ Adicionado script `tests/muse-analytics-v3-login-check.sql` ao PR #166 (commit 5
 Os logs mostram que o Muse ainda montou o ranking paginando `listar_ocorrencias` (lista de ferramentas antiga em memória, chamadas feitas logo após a publicação da versão 7), e não com `estatisticas` + `agrupar_por: comandante`. **PENDENTE:** o responsável atualizar/reconectar o conector no Muse e repetir o pedido, para conferir o uso direto do ranking, de `agrupar_por: vtr`/`rua` e do bloco `criterio`.
 
 **Controle desta atualização:** alterado somente este arquivo, na branch documental.
+
+### Ranking direto homologado pelo responsável no Muse — 13/12/2026 (horário de Boa Vista)
+
+**Checkpoint documental 2026-12-13.03.** Após reconectar o conector, o responsável repetiu o pedido e confirmou o resultado. Os logs da função (versão 7) mostram o Muse usando `estatisticas` diretamente (respostas em milissegundos quando em cache) e `indicadores_especializados`, todas com resultado "ok", sem paginação de `listar_ocorrencias`. Houve três chamadas recusadas como `entrada_invalida` em sequência, corrigidas pelo próprio Muse na tentativa seguinte; os logs não guardam os argumentos, então a causa não foi identificada. Status do pendente do checkpoint .02: **HOMOLOGADO pelo responsável**.
+
+**Controle desta atualização:** alterado somente este arquivo, na branch documental.
