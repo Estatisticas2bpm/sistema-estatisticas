@@ -1081,3 +1081,13 @@ Os logs mostram que o Muse ainda montou o ranking paginando `listar_ocorrencias`
 **Checkpoint documental 2026-12-13.03.** Após reconectar o conector, o responsável repetiu o pedido e confirmou o resultado. Os logs da função (versão 7) mostram o Muse usando `estatisticas` diretamente (respostas em milissegundos quando em cache) e `indicadores_especializados`, todas com resultado "ok", sem paginação de `listar_ocorrencias`. Houve três chamadas recusadas como `entrada_invalida` em sequência, corrigidas pelo próprio Muse na tentativa seguinte; os logs não guardam os argumentos, então a causa não foi identificada. Status do pendente do checkpoint .02: **HOMOLOGADO pelo responsável**.
 
 **Controle desta atualização:** alterado somente este arquivo, na branch documental.
+
+### Merge do PR #166 autorizado; bloqueado pela proteção da `main` — 13/12/2026 (horário de Boa Vista)
+
+**Checkpoint documental 2026-12-13.04.** O responsável autorizou o merge do PR #166 (head `fdbb927`, 34 commits, `main` sem commits à frente) e pediu o envio direto a partir do Claude Code. O push para `main` foi **recusado pela proteção da branch** ("protected branch hook declined"); nada foi alterado na `main` e a proteção não foi contornada. A API do GitHub (gh/conector) não está disponível nesta sessão.
+
+**PENDENTE:** o responsável fazer o merge pelo botão do PR no GitHub (recomendado "Squash and merge"). Análise prévia: o PR não altera páginas, dashboards, cadastro nem scripts do sistema (só conector, testes, documentação, rascunhos inativos e a migração já aplicada, que é idempotente); a CI da `main` apenas roda testes e não publica nada. A CI pode ficar vermelha por testes que já falhavam antes. Próximo passo após o merge: corrigir esses testes antigos em branch separada.
+
+**Revisão de avaliação registrada nesta data:** o cadastro de ocorrências é feito por importação do PDF (comandante associado a um catálogo por similaridade, com conferência humana). A recomendação anterior de padronizar comandante/VTR no formulário foi **retirada**; as grafias duplicadas de comandante são apenas "com/sem PM" e já são unificadas no relatório e no Muse.
+
+**Controle desta atualização:** alterado somente este arquivo, na branch documental.
