@@ -1067,3 +1067,11 @@ Adicionado script `tests/muse-analytics-v3-login-check.sql` ao PR #166 (commit 5
 **Pendências atualizadas:** as do checkpoint 2026-12-12.59 continuam valendo; o PR #166 passa a ter head `fdbb927` e a produção roda a versão 7 da função. Próximo passo: o responsável atualiza o conector no Muse e testa os rankings, o critério e as seções; conferir os logs da função depois.
 
 **Controle desta atualização:** alterado somente este arquivo, na branch documental.
+
+### Conferência do ranking de comandantes no Muse — 13/12/2026 (horário de Boa Vista)
+
+**Checkpoint documental 2026-12-13.02.** O responsável pediu ao Muse o ranking de comandantes de VTR de uma unidade em um mês. Conferência independente no banco real, com o papel `sie_cpc_muse_leitor` em transação somente leitura: total e os dez primeiros nomes/quantidades **idênticos** (valores não registrados aqui). Status: **TESTADO pelo responsável e conferido**.
+
+Os logs mostram que o Muse ainda montou o ranking paginando `listar_ocorrencias` (lista de ferramentas antiga em memória, chamadas feitas logo após a publicação da versão 7), e não com `estatisticas` + `agrupar_por: comandante`. **PENDENTE:** o responsável atualizar/reconectar o conector no Muse e repetir o pedido, para conferir o uso direto do ranking, de `agrupar_por: vtr`/`rua` e do bloco `criterio`.
+
+**Controle desta atualização:** alterado somente este arquivo, na branch documental.
