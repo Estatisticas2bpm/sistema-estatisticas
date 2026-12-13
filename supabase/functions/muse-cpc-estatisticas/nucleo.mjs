@@ -6,7 +6,7 @@
 import {carregarModulosDashboard} from './vendor.mjs';
 import {LOGOS} from './logos.mjs';
 
-export const VERSAO='1.2.0';
+export const VERSAO='1.3.0';
 const M=carregarModulosDashboard();
 const D=M.dashboard;
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
@@ -289,7 +289,9 @@ async function indicadoresCpc(leitor,args){
 const DIM_ESPECIAL={
   GIRO:{bairro:x=>D.normalizarBairro(x.bairro),tipo_abordagem:x=>x.tipo_abordagem,mes:x=>x.registrado_em?new Date(new Date(x.registrado_em).getTime()-4*3600000).toISOString().slice(0,7):null},
   CAVALARIA:{tipo_policiamento:x=>x.tipo_policiamento,contexto_atividade:x=>x.contexto_atividade,bairro:x=>D.normalizarBairro(x.bairro),mes:x=>String(x.data_servico||'').slice(0,7)||null},
-  CIPTUR:{codigo_infracao:x=>x.codigo_infracao,tipo_veiculo_removido:x=>x.houve_remocao===true?x.tipo_veiculo_removido:null,mes:x=>String(x.data_infracao||'').slice(0,7)||null},
+  CIPTUR:{codigo_infracao:x=>x.codigo_infracao,infracao:x=>x.codigo_infracao?String(x.codigo_infracao)+(x.descricao_snapshot?' - '+x.descricao_snapshot:''):null,gravidade:x=>x.gravidade_snapshot,
+    agente:x=>x.agente_nome_snapshot||x.agente_codigo_snapshot,unidade:null,tipo_veiculo_removido:x=>x.houve_remocao===true?x.tipo_veiculo_removido:null,
+    dia:x=>String(x.data_infracao||'').slice(0,10)||null,mes:x=>String(x.data_infracao||'').slice(0,7)||null},
   CIPG:{instituicao:x=>x.instituicao,situacao:x=>x.situacao,modalidade:x=>x.modalidade,tipo_evento:null,mes:x=>String(x.data_servico||'').slice(0,7)||null},
   CIPA:{especie:null,mes_fauna:null}
 };
@@ -312,7 +314,14 @@ async function indicadoresEspecializados(leitor,args){
   if(tipo==='CIPA')detalhes=M.cipa.indicadores(occ.filter(x=>x.cavalaria_classe_registro!=='ATIVIDADE'),extra.data);
   else if(tipo==='CIPG')detalhes=M.cipg.indicadores(extra.data);
   else if(tipo==='GIRO')detalhes=M.indicadores.giro(extra.data);
-  else if(tipo==='CIPTUR')detalhes=M.indicadores.ciptur(extra.data);
+  else if(tipo==='CIPTUR'){
+    // Valor gravado no auto no momento da autuação (valor_snapshot do cadastro).
+    const autos=extra.data||[],comValor=autos.filter(x=>x.valor_snapshot!==null&&x.valor_snapshot!==undefined&&x.valor_snapshot!=='');
+    detalhes={...M.indicadores.ciptur(autos),valor_total_multas_reais:arred(comValor.reduce((t,x)=>t+D.num(x.valor_snapshot),0)),
+      autos_com_valor:comValor.length,autos_sem_valor:autos.length-comValor.length,pontos_total:autos.reduce((t,x)=>t+D.num(x.pontos_snapshot),0),
+      testes_etilometro:autos.filter(x=>x.houve_teste_etilometro===true).length,
+      fonte_valor:'valor_snapshot de ciptur_autos_infracao (valor da infração gravado no auto)'};
+  }
   else detalhes={...M.indicadores.cavalaria(extra.data),aviso:'Serviços legados da Cavalaria; a fonte principal são os BOs/PPEs do cadastro unificado (cartões acima).'};
   const serie=M.cpc.serieEspecializada(tipo,extra,p.inicio,p.fim);
   const out={unidade:tipo,periodo:{inicio:p.inicio,fim:p.fim},indicadores:cards,detalhes,serie:serie?{rotulo:serie.rotulo,agrupamento:serie.agrupamento,pontos:serie.series}:null};
@@ -320,9 +329,17 @@ async function indicadoresEspecializados(leitor,args){
     let rows,f,peso=()=>1;
     if(tipo==='CIPA'){rows=extra.data.fauna||[];peso=x=>D.num(x.quantidade);f=args.agrupar_por==='especie'?x=>x.nome_comum:x=>String(x.data_registro||'').slice(0,7)||null}
     else if(tipo==='CIPG'&&args.agrupar_por==='tipo_evento'){rows=extra.data.eventos||[];f=x=>x.tipo_evento}
+    else if(tipo==='CIPTUR'&&args.agrupar_por==='unidade'){const sig=new Map(unidades.map(u=>[String(u.id),siglaDe(u)]));rows=Array.isArray(fonte.data)?fonte.data:[];f=x=>sig.get(String(x.unidade_id||''))||null}
     else{rows=tipo==='CIPG'?extra.data.servicos:extra.data;f=DIM_ESPECIAL[tipo][args.agrupar_por]}
     const g=agrupar(rows,{dim:{f},medida:{f:peso},limite:100});
     out.agrupado_por=args.agrupar_por;out.grupos=g.grupos;out.nao_informado=g.nao_informado;
+    if(tipo==='CIPTUR'){
+      // Cada grupo traz quantidade de autos (valor) e soma em reais das multas.
+      const reais=agrupar(rows,{dim:{f},medida:{f:x=>D.num(x.valor_snapshot)},limite:100000});
+      const m=new Map(reais.grupos.map(x=>[x.categoria,x.valor]));
+      out.grupos=g.grupos.map(x=>({categoria:x.categoria,valor:x.valor,autos:x.valor,valor_multas_reais:m.get(x.categoria)||0}));
+      out.observacao='Em cada grupo, autos = quantidade de autos e valor_multas_reais = soma do valor das multas.';
+    }
   }
   return out;
 }

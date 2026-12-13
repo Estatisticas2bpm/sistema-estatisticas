@@ -41,7 +41,7 @@ const tcos=occ.filter((_,i)=>i%4===0).map((o,i)=>({id:'t'+i,data_tco:o.data_ocor
 const especial={
   GIRO:[1,2,3].map(i=>({id:'g'+i,unidade_id:'u-giro',registrado_em:'2026-01-0'+i+'T15:00:00Z',quantidade_pessoas:i,tipo_abordagem:'VEICULAR',bairro:'CENTRO'})),
   CAVALARIA:[{id:'c1',unidade_id:'u-cav',data_servico:'2026-01-05',tipo_policiamento:'POLICIAMENTO_MONTADO',contexto_atividade:'EVENTO',abordagens_pessoas:4,bairro:'CENTRO'}],
-  CIPTUR:[{id:'a1',unidade_id:'u-ciptur',data_infracao:'2026-01-02',houve_remocao:true,tipo_veiculo_removido:'MOTO',codigo_infracao:'501'},{id:'a2',unidade_id:'u-ciptur',data_infracao:'2026-02-02',houve_remocao:false,tipo_veiculo_removido:null,codigo_infracao:'502'}],
+  CIPTUR:[{id:'a1',unidade_id:'u-ciptur',data_infracao:'2026-01-02',houve_remocao:true,tipo_veiculo_removido:'MOTO',codigo_infracao:'501',descricao_snapshot:'DIRIGIR SEM CNH',gravidade_snapshot:'Gravíssima',pontos_snapshot:7,valor_snapshot:'880.41',agente_nome_snapshot:'AGENTE A',houve_teste_etilometro:true},{id:'a2',unidade_id:'u-ciptur',data_infracao:'2026-02-02',houve_remocao:false,tipo_veiculo_removido:null,codigo_infracao:'502',descricao_snapshot:'ESTACIONAR EM LOCAL PROIBIDO',gravidade_snapshot:'Média',pontos_snapshot:4,valor_snapshot:'130.16',agente_nome_snapshot:'AGENTE B',houve_teste_etilometro:false}],
   CIPA:{fauna:[{id:'f1',data_registro:'2026-01-03',quantidade:'5',nome_comum:'JABUTI'},{id:'f2',data_registro:'2026-02-03',quantidade:'2',nome_comum:'ARARA'}],embargos:[{id:'e1',data_embargo:'2026-01-04',area_embargada_ha:'10.5'}],autos:[{id:'x1',data_autuacao:'2026-01-04',valor_multa:'1500.00'}]},
   CIPG:{servicos:[{id:'s1',unidade_id:'u-cipg',data_servico:'2026-01-01',instituicao:'HGR',situacao:'SEM ALTERACAO',efetivo_ordinario:3,efetivo_svi:1},{id:'s2',unidade_id:'u-cipg',data_servico:'2026-01-02',instituicao:'HGR',situacao:'COM ALTERACAO',efetivo_ordinario:2,efetivo_svi:0}],eventos:[{id:'ev1',servico_id:'s2',tipo_evento:'ENTRADA DE PM NO HOSPITAL'}]}
 };
@@ -241,6 +241,15 @@ function carregarPainelOriginal(){
     assert.equal((await chamar('identidade_visual',{unidade:'CIPA'})).capa.titulo,'RELATÓRIO ESTATÍSTICO DE POLICIAMENTO AMBIENTAL');
     const {LOGOS}=await import(pathToFileURL(path.join(dir,'logos.mjs')).href);
     for(const [k,l] of Object.entries(LOGOS))assert.equal(l.origem_sha256,createHash('sha256').update(fs.readFileSync(path.join(raiz,l.arquivo))).digest('hex'),'logos.mjs desatualizado: '+k+' (rode node scripts/gerar-muse-logos.cjs)');
+  }
+
+  // 8e) CIPTUR: valor das multas em reais, total e por grupo.
+  {
+    const c=await chamar('indicadores_especializados',{unidade:'CIPTUR',inicio:'2026-01-01',fim:'2026-03-31',agrupar_por:'gravidade'});
+    assert.equal(c.detalhes.valor_total_multas_reais,1010.57);assert.equal(c.detalhes.autos_com_valor,2);assert.equal(c.detalhes.pontos_total,11);assert.equal(c.detalhes.testes_etilometro,1);
+    assert.deepEqual(c.grupos.map(g=>[g.categoria,g.autos,g.valor_multas_reais]).sort(),[['Gravíssima',1,880.41],['Média',1,130.16]]);
+    const u=await chamar('indicadores_especializados',{unidade:'CIPTUR',inicio:'2026-01-01',fim:'2026-03-31',agrupar_por:'unidade'});
+    assert.deepEqual(u.grupos.map(g=>[g.categoria,g.autos,g.valor_multas_reais]),[['CIPTUR',2,1010.57]]);
   }
 
   // 9) Contratos estáticos: Edge só lê; migração só concede leitura e se autoverifica.

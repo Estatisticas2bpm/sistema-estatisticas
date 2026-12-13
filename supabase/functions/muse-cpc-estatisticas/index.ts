@@ -55,7 +55,8 @@ const SQL={
    WHERE registrado_em >= ($1::text||'T00:00:00-04:00')::timestamptz AND registrado_em <= ($2::text||'T23:59:59.999-04:00')::timestamptz`,
  CAVALARIA:`SELECT id::text,unidade_id::text,data_servico,tipo_policiamento,contexto_atividade,abordagens_pessoas,bairro FROM public.cavalaria_servicos_produtividade
    WHERE data_servico >= $1::date AND data_servico <= $2::date`,
- CIPTUR:`SELECT id::text,unidade_id::text,data_infracao,houve_remocao,tipo_veiculo_removido,codigo_infracao FROM public.ciptur_autos_infracao
+ CIPTUR:`SELECT id::text,unidade_id::text,data_infracao,houve_remocao,tipo_veiculo_removido,codigo_infracao,descricao_snapshot,base_legal_snapshot,
+   gravidade_snapshot,pontos_snapshot,valor_snapshot,valor_texto_snapshot,houve_teste_etilometro,agente_codigo_snapshot,agente_nome_snapshot FROM public.ciptur_autos_infracao
    WHERE data_infracao >= $1::date AND data_infracao <= $2::date`,
  CIPA_FAUNA:`SELECT id::text,data_registro,quantidade,ocorrencia_id::text,nome_comum FROM public.cipa_fauna WHERE data_registro >= $1::date AND data_registro <= $2::date`,
  CIPA_EMBARGOS:`SELECT id::text,data_embargo,area_embargada_ha,ocorrencia_id::text FROM public.cipa_termos_embargo WHERE data_embargo >= $1::date AND data_embargo <= $2::date`,
