@@ -7,10 +7,10 @@ Edge Function `muse-cpc-estatisticas` no projeto Supabase de produção. Servido
 | Camada | Controle |
 |---|---|
 | Acesso | `Authorization: Bearer <token>` comparado ao SHA-256 do segredo `SIE_CPC_MUSE_TOKEN_SHA256`. Sem esse segredo, toda requisição é recusada (401). |
-| Ferramentas | 6 ferramentas fixas de consulta. Não há SQL livre, escrita, recursos, prompts nem acesso a arquivos. |
+| Ferramentas | 7 ferramentas fixas de consulta. Não há SQL livre, escrita, recursos, prompts nem acesso a arquivos. |
 | Banco | Cada leitura roda em `BEGIN READ ONLY` + `SET LOCAL ROLE sie_cpc_muse_leitor`. É um papel sem login, só com `SELECT` nas fontes dos dashboards e `EXECUTE` nas funções de leitura deles. Antes de ler, a transação confere o papel e o modo somente leitura. |
 | Transporte | TLS verificado com a CA do Supabase (`SIE_CPC_MUSE_DB_CA_PEM`). Sem a CA, a função não conecta. |
-| Privacidade | Número do BO, comandante, VTR, endereço, coordenadas e textos livres não saem do banco. Do texto livre, só sai o bloco estruturado de pessoas, que o dashboard já lê. |
+| Privacidade | As ferramentas estatísticas devolvem só agregados. `listar_ocorrencias` devolve BOs individuais com número do BO, data, hora, naturezas, bairro, unidade, endereço, coordenadas, comandante e VTR, no máximo 100 por página (autorizado pelo responsável do sistema). Textos livres do histórico não saem do banco, e o sistema não guarda nomes de vítimas ou suspeitos em campos estruturados. |
 
 ## Conciliação com os dashboards
 

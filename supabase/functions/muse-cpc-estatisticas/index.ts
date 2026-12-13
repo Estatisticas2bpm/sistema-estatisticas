@@ -16,9 +16,10 @@ import {criarHandler} from './nucleo.mjs';
 const PAPEL='sie_cpc_muse_leitor';
 for(const oid of [1082,1114,1184,1083,1266])pg.types.setTypeParser(oid,v=>v);
 
-// Campos estatísticos repassados ao núcleo. Número do BO, comandante, VTR,
-// endereço, coordenadas e textos livres não saem do banco.
-const CAMPOS_OCORRENCIA=['id','data_ocorrencia','hora_inicial','turno','tipo_registro','status_atendimento','ocorrencia','crime','naturezas_itens',
+// Campos repassados ao núcleo. Número do BO, endereço, coordenadas, comandante
+// e VTR saem apenas por listar_ocorrencias (autorizado pelo responsável).
+// Textos livres (histórico/observação) não saem do banco.
+const CAMPOS_OCORRENCIA=['id','numero_bo','endereco','endereco_formatado','latitude','longitude','comandante','vtr','data_ocorrencia','hora_inicial','turno','tipo_registro','status_atendimento','ocorrencia','crime','naturezas_itens',
  'bairro','territorio_bairro','aisc','sisc','setor','companhia','municipio','unidade_id','unidade_sigla','subunidade_operacional_id','subunidade_operacional_sigla',
  'unidade_territorial_sigla','numero_prisoes','numero_conduzidos','conducoes_operacionais','orientacoes','foragidos','veiculos_restricao','veiculos_recuperados',
  'quantidade_armas','quantidade_arma_branca','quantidade_municoes','quantidade_autos_infracao','entorpecentes','vitima_tipo','vitima_nacionalidade','vitima_sexo',

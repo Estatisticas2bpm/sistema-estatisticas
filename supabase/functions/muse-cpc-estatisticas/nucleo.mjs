@@ -1,9 +1,10 @@
 // Núcleo do conector MCP estatístico do SIE-CPC para o Muse (produção, somente leitura).
-// Sem SQL livre, sem escrita, sem detalhes individuais: só agregados calculados
-// com o mesmo código dos dashboards (vendor.mjs).
+// Sem SQL livre e sem escrita. Agregados calculados com o mesmo código dos
+// dashboards (vendor.mjs) e, em listar_ocorrencias, BOs individuais com
+// número, endereço, comandante, VTR e coordenadas (no máximo 100 por página).
 import {carregarModulosDashboard} from './vendor.mjs';
 
-export const VERSAO='1.0.0';
+export const VERSAO='1.1.0';
 const M=carregarModulosDashboard();
 const D=M.dashboard;
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
@@ -357,6 +358,46 @@ async function compararPeriodos(leitor,args){
   }
   return out;
 }
+// ---------------------------------------------------------------- BOs individuais
+// Autorizado pelo responsável do sistema: número do BO, endereço, comandante,
+// VTR e coordenadas. Textos livres (histórico/observação) continuam no banco.
+export const MAX_LISTA=100;
+const txt=v=>{const t=String(v??'').replace(/\s+/g,' ').trim();return t&&!D.ehNaoInformado(t)?t:null};
+const coord=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null};
+const ordemBo=o=>String(o.data_ocorrencia||'').slice(0,10)+' '+String(o.hora_inicial||'').slice(0,8);
+async function listarOcorrencias(leitor,args){
+  const campos=['inicio','fim','unidade','filtros','numero_bo','endereco','limite','pagina','incluir_atividades_cavalaria'];
+  if(!plain(args)||!Object.keys(args).every(k=>campos.includes(k)))throw new ErroEntrada('Parâmetro não suportado em listar_ocorrencias. Use: '+campos.join(', ')+'.');
+  const p=validarPeriodo({inicio:args.inicio,fim:args.fim});
+  const limite=args.limite===undefined?50:args.limite;
+  if(!Number.isSafeInteger(limite)||limite<1||limite>MAX_LISTA)throw new ErroEntrada('limite deve ser inteiro entre 1 e '+MAX_LISTA+'; use pagina para ver o restante.');
+  const pagina=args.pagina===undefined?1:args.pagina;
+  if(!Number.isSafeInteger(pagina)||pagina<1||pagina>100000)throw new ErroEntrada('pagina deve ser inteiro a partir de 1.');
+  for(const k of ['numero_bo','endereco'])if(args[k]!==undefined&&(typeof args[k]!=='string'||!args[k].trim()||args[k].length>120))throw new ErroEntrada(k+' inválido.');
+  if(args.unidade!==undefined&&(typeof args.unidade!=='string'||args.unidade.length>40))throw new ErroEntrada('unidade inválida.');
+  if(args.incluir_atividades_cavalaria!==undefined&&typeof args.incluir_atividades_cavalaria!=='boolean')throw new ErroEntrada('incluir_atividades_cavalaria deve ser booleano.');
+  const unidades=await leitor.unidades();
+  const escopo=filtroUnidade(unidades,args.unidade);
+  let rows=escopo.filtrar(await leitor.ocorrencias(p.inicio,p.fim));
+  let atividadesExcluidas=0;
+  if(args.incluir_atividades_cavalaria!==true){const antes=rows.length;rows=rows.filter(x=>x.cavalaria_classe_registro!=='ATIVIDADE');atividadesExcluidas=antes-rows.length}
+  rows=aplicarFiltros(rows,args.filtros,'ocorrencias');
+  if(args.numero_bo!==undefined){const k=chave(args.numero_bo.trim());rows=rows.filter(o=>chave(o.numero_bo||'').includes(k))}
+  if(args.endereco!==undefined){const k=chave(args.endereco.trim());rows=rows.filter(o=>chave(o.endereco_formatado||'').includes(k)||chave(o.endereco||'').includes(k))}
+  rows=[...rows].sort((a,b)=>ordemBo(b).localeCompare(ordemBo(a))||String(b.numero_bo||'').localeCompare(String(a.numero_bo||'')));
+  const ini=(pagina-1)*limite;
+  return {periodo:{inicio:p.inicio,fim:p.fim},unidade:escopo.sigla,total_encontrado:rows.length,pagina,por_pagina:limite,total_paginas:Math.ceil(rows.length/limite),
+    atividades_cavalaria_excluidas:atividadesExcluidas,
+    ocorrencias:rows.slice(ini,ini+limite).map(o=>({
+      numero_bo:txt(o.numero_bo),data:o.data_ocorrencia?String(o.data_ocorrencia).slice(0,10):null,hora:o.hora_inicial?String(o.hora_inicial).slice(0,5):null,
+      naturezas:M.naturezas.nomes(o),natureza_registrada:txt(o.ocorrencia),tipo_registro:txt(o.tipo_registro),status_atendimento:txt(o.status_atendimento),
+      unidade:txt(o.unidade_sigla),subunidade:txt(o.subunidade_operacional_sigla),
+      bairro:txt(o.bairro),bairro_territorial:txt(o.territorio_bairro),aisc:txt(o.aisc),
+      endereco:txt(o.endereco_formatado)||txt(o.endereco),latitude:coord(o.latitude),longitude:coord(o.longitude),
+      comandante:txt(o.comandante),vtr:txt(o.vtr)
+    })),
+    observacao:'Ordenado do mais recente para o mais antigo. Nomes de vítimas e suspeitos não existem em campos estruturados do sistema e não são devolvidos.'};
+}
 async function dicionario(leitor){
   const unidades=await leitor.unidades();
   return {
@@ -375,7 +416,8 @@ async function dicionario(leitor){
       'Naturezas seguem a consolidação estatística do dashboard; um BO pode contar em mais de uma natureza.',
       'Valores "não informado" são separados dos grupos, como no dashboard.',
       'Período máximo de 366 dias por consulta.',
-      'Somente agregados: o conector não devolve BOs, nomes, endereços ou documentos.'
+      'listar_ocorrencias devolve BOs individuais (número, data, hora, naturezas, bairro, unidade, endereço, coordenadas, comandante e VTR), no máximo '+MAX_LISTA+' por página.',
+      'Nomes de vítimas e suspeitos e textos livres do histórico não são devolvidos.'
     ]
   };
 }
@@ -399,6 +441,9 @@ export const FERRAMENTAS=[
   {name:'estatisticas',description:'Total e distribuição de uma medida de ocorrências ou TCOs, com filtros e agrupamento (natureza, bairro, AISC, turno, unidade, pessoas etc.).',inputSchema:sch({inicio:DATA,fim:DATA,...CONSULTA},['inicio','fim']),run:estatisticas},
   {name:'serie_temporal',description:'Evolução de uma medida por dia, semana, mês ou ano, com zeros preenchidos.',inputSchema:sch({inicio:DATA,fim:DATA,granularidade:{type:'string',enum:['dia','semana','mes','ano']},...Object.fromEntries(Object.entries(CONSULTA).filter(([k])=>k!=='agrupar_por'))},['inicio','fim']),run:serieTemporal},
   {name:'comparar_periodos',description:'Compara uma medida entre dois períodos (diferença e variação %), opcionalmente por grupo.',inputSchema:sch({atual:PERIODO,anterior:PERIODO,...CONSULTA},['atual','anterior']),run:compararPeriodos},
+  {name:'listar_ocorrencias',description:'Lista BOs individuais com número do BO, data, hora, naturezas, bairro, unidade, endereço, coordenadas, comandante e VTR. Aceita os mesmos filtros de estatisticas, mais busca por numero_bo e endereco. Máximo de '+MAX_LISTA+' por página; use pagina para continuar.',
+   inputSchema:sch({inicio:DATA,fim:DATA,unidade:UNIDADE,filtros:CONSULTA.filtros,numero_bo:{type:'string',description:'Número do BO (ou parte dele).'},endereco:{type:'string',description:'Trecho do endereço.'},
+     limite:{type:'integer',minimum:1,maximum:MAX_LISTA},pagina:{type:'integer',minimum:1},incluir_atividades_cavalaria:{type:'boolean'}},['inicio','fim']),run:listarOcorrencias},
   {name:'indicadores_especializados',description:'Indicadores próprios da CIPA, CIPG, GIRO, Cavalaria e CIPTUR (fauna, embargos, multas, serviços de guarda, abordagens, autos de trânsito), com série e agrupamentos.',inputSchema:sch({unidade:{type:'string',enum:ESPECIALIZADAS},inicio:DATA,fim:DATA,agrupar_por:{type:'string'}},['unidade','inicio','fim']),run:indicadoresEspecializados}
 ].map(t=>({...t,annotations:{...RO,title:t.name}}));
 
@@ -418,7 +463,7 @@ export function criarMcp({leitor,log=()=>{}}){
     if(msg.method==='initialize'){
       const v=typeof p.protocolVersion==='string'&&VERSOES.includes(p.protocolVersion)?p.protocolVersion:VERSOES[0];
       return ok(id,{protocolVersion:v,serverInfo:{name:'sie-cpc-estatisticas',version:VERSAO},capabilities:{tools:{listChanged:false}},
-        instructions:'Dados reais de produção do SIE-CPC, somente leitura e somente agregados, calculados com as mesmas regras dos dashboards. Comece por consultar_dicionario. Informe sempre período, unidade e critério ao apresentar números.'});
+        instructions:'Dados reais de produção do SIE-CPC, somente leitura. As ferramentas estatísticas usam as mesmas regras dos dashboards; listar_ocorrencias traz BOs individuais (dados sensíveis: use apenas para fins de serviço). Comece por consultar_dicionario. Informe sempre período, unidade e critério ao apresentar números.'});
     }
     if(msg.method==='ping')return ok(id,{});
     if(msg.method==='tools/list')return ok(id,{tools:lista});

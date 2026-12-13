@@ -25,7 +25,7 @@ const bairros=['SILVIO BOTELHO','Dr Silvio Botelho','CENTRO','JARDIM EQUATORIAL'
 const uns=['u-1','u-2','u-2cia','u-bope','u-cipa','u-cav','u-giro','u-ciptur','u-cipg'];
 for(let i=0;i<90;i++){
   const u=uns[i%uns.length];
-  occ.push({id:'o'+i,data_ocorrencia:'2026-0'+(1+i%3)+'-'+String(1+i%28).padStart(2,'0'),hora_inicial:String(i%24).padStart(2,'0')+':10:00',turno:['MANHÃ','TARDE','NOITE','MADRUGADA',null][i%5],
+  occ.push({id:'o'+i,numero_bo:'BO-'+String(1000+i),endereco_formatado:'RUA '+(i%7)+', '+i,endereco:'RUA '+(i%7),latitude:i%5?'2.8'+i:null,longitude:i%5?-60.67:null,comandante:'SGT PM TESTE '+(i%3),vtr:'VTR-'+(i%4),data_ocorrencia:'2026-0'+(1+i%3)+'-'+String(1+i%28).padStart(2,'0'),hora_inicial:String(i%24).padStart(2,'0')+':10:00',turno:['MANHÃ','TARDE','NOITE','MADRUGADA',null][i%5],
     tipo_registro:i%4?'BO':'ROP',status_atendimento:'ATENDIDA',ocorrencia:nat[i%nat.length],crime:'',naturezas_itens:i%6===0?[{nome:'FURTO'},{nome:'DANO'}]:[],
     bairro:bairros[i%bairros.length],territorio_bairro:i%3?'CENTRO':null,aisc:'AISC '+(i%3),sisc:'S'+(i%2),setor:null,companhia:null,municipio:'BOA VISTA',
     unidade_id:u==='u-2cia'?'u-2':u,unidade_sigla:'X',subunidade_operacional_id:u==='u-bope'?(i%2?'u-ft':'u-choque'):(u==='u-2cia'?'u-2cia':null),subunidade_operacional_sigla:u==='u-bope'?(i%2?'FORCA_TATICA':'CHOQUE'):null,
@@ -100,7 +100,7 @@ function carregarPainelOriginal(){
   assert.equal(init.result.protocolVersion,'2025-06-18');assert.match(init.result.instructions,/somente leitura/);
   assert.equal((await req({jsonrpc:'2.0',method:'notifications/initialized'})).status,202);
   const lista=(await (await req(rpc('tools/list'))).json()).result.tools;
-  assert.deepEqual(lista.map(t=>t.name),['consultar_dicionario','indicadores_cpc','estatisticas','serie_temporal','comparar_periodos','indicadores_especializados']);
+  assert.deepEqual(lista.map(t=>t.name),['consultar_dicionario','indicadores_cpc','estatisticas','serie_temporal','comparar_periodos','listar_ocorrencias','indicadores_especializados']);
   for(const t of lista)assert.deepEqual([t.annotations.readOnlyHint,t.annotations.destructiveHint],[true,false]);
 
   // 3) Nenhuma via de escrita/SQL: rejeitado antes de qualquer leitura.
@@ -185,6 +185,29 @@ function carregarPainelOriginal(){
   assert.equal(rq.result.isError,true);assert.doesNotMatch(rq.result.content[0].text,/senha|host/);
   assert.ok(logs.length>0&&logs.every(l=>Object.keys(l).every(k=>['ferramenta','resultado','ms'].includes(k))));
 
+  // 8b) listar_ocorrencias: BOs individuais, paginados, com teto de 100.
+  {
+    const L=await chamar('listar_ocorrencias',{inicio:'2026-01-01',fim:'2026-03-31',limite:10});
+    const base=(await leitor.ocorrencias('2026-01-01','2026-03-31')).filter(x=>x.cavalaria_classe_registro!=='ATIVIDADE');
+    assert.equal(L.total_encontrado,base.length);assert.equal(L.ocorrencias.length,10);assert.equal(L.total_paginas,Math.ceil(base.length/10));
+    const o=L.ocorrencias[0];
+    assert.deepEqual(Object.keys(o).sort(),['aisc','bairro','bairro_territorial','comandante','data','endereco','hora','latitude','longitude','natureza_registrada','naturezas','numero_bo','status_atendimento','subunidade','tipo_registro','unidade','vtr'].sort());
+    assert.match(o.numero_bo,/^BO-\d+$/);assert.match(o.endereco,/^RUA /);assert.match(o.vtr,/^VTR-/);assert.match(o.comandante,/TESTE/);
+    for(let i=1;i<L.ocorrencias.length;i++)assert.ok((L.ocorrencias[i-1].data+L.ocorrencias[i-1].hora)>=(L.ocorrencias[i].data+L.ocorrencias[i].hora),'mais recente primeiro');
+    assert.ok(!JSON.stringify(L).includes('PESSOAS_ENVOLVIDAS'),'histórico não sai');
+    const p2=await chamar('listar_ocorrencias',{inicio:'2026-01-01',fim:'2026-03-31',limite:10,pagina:2});
+    assert.notDeepEqual(p2.ocorrencias.map(x=>x.numero_bo),L.ocorrencias.map(x=>x.numero_bo));
+    const um=await chamar('listar_ocorrencias',{inicio:'2026-01-01',fim:'2026-03-31',numero_bo:'bo-1001'});
+    assert.equal(um.total_encontrado,1);assert.equal(um.ocorrencias[0].numero_bo,'BO-1001');
+    const rua=await chamar('listar_ocorrencias',{inicio:'2026-01-01',fim:'2026-03-31',endereco:'rua 3',limite:100});
+    assert.ok(rua.total_encontrado>0&&rua.ocorrencias.every(x=>/^RUA 3/.test(x.endereco)));
+    const nat=await chamar('listar_ocorrencias',{inicio:'2026-01-01',fim:'2026-03-31',filtros:{natureza:'ROUBO'},unidade:'2BPM',limite:100});
+    const est=await chamar('estatisticas',{inicio:'2026-01-01',fim:'2026-03-31',filtros:{natureza:'ROUBO'},unidade:'2BPM'});
+    assert.equal(nat.total_encontrado,est.total,'lista concilia com estatisticas');
+    assert.match((await chamar('listar_ocorrencias',{inicio:'2026-01-01',fim:'2026-03-31',limite:101})).erro,/entre 1 e 100/);
+    assert.match((await chamar('listar_ocorrencias',{inicio:'2026-01-01',fim:'2026-03-31',sql:'x'})).erro,/Parâmetro não suportado/);
+  }
+
   // 9) Contratos estáticos: Edge só lê; migração só concede leitura e se autoverifica.
   const edge=fs.readFileSync(path.join(dir,'index.ts'),'utf8');
   const sqls=[...edge.matchAll(/`([^`]*)`/g)].map(m=>m[1]).filter(s=>/\b(SELECT|FROM)\b/.test(s));
@@ -194,7 +217,8 @@ function carregarPainelOriginal(){
   assert.doesNotMatch(edge,/SERVICE_ROLE|service_role|rejectUnauthorized:false|NODE_TLS_REJECT_UNAUTHORIZED.*=.*0['"]?\)/);
   const campos=[...edge.matchAll(/const CAMPOS_\w+=\[([^\]]*)\]/g)].map(m=>m[1]).join(',');
   assert.ok(campos.includes("'conducoes_operacionais'"));
-  assert.doesNotMatch(campos,/numero_bo|comandante|vtr|endereco|latitude|longitude|observacao|narrativa|'nome'|cpf|rg'/,'campos identificadores não saem do banco');
+  for(const c of ['numero_bo','endereco_formatado','latitude','longitude','comandante','vtr'])assert.ok(campos.includes("'"+c+"'"),'campo autorizado: '+c);
+  assert.doesNotMatch(campos,/'observacao|narrativa|historico|'nome'|cpf|'rg'/,'textos livres e documentos não saem do banco');
   const mig=ler('supabase/migrations/20261212200000_muse_leitor_estatistico_producao.sql');
   const ativos=mig.split('\n').filter(l=>!l.trim().startsWith('--')).join('\n');
   const grants=[...ativos.matchAll(/\bgrant\s+(\w+)/gi)].map(m=>m[1].toLowerCase());
