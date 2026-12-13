@@ -24,7 +24,9 @@ begin
   end if;
 end $$;
 
-alter role sie_cpc_muse_leitor nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls noinherit connection limit 0;
+-- NOSUPERUSER não é aceito no Supabase (postgres não é superusuário); o papel já nasce
+-- sem superusuário e a autoverificação abaixo confere rolsuper = false.
+alter role sie_cpc_muse_leitor nologin nocreatedb nocreaterole noreplication nobypassrls noinherit connection limit 0;
 comment on role sie_cpc_muse_leitor is 'Leitor estatístico do Muse: sem login, somente SELECT nas fontes dos dashboards; usado via SET LOCAL ROLE em transação READ ONLY pela Edge muse-cpc-estatisticas.';
 
 -- A conexão interna da Edge Function (SUPABASE_DB_URL) entra como postgres e
@@ -38,7 +40,7 @@ do $$
 declare
   t text;
   tabelas text[] := array[
-    'ocorrencias','tcos','unidades',
+    'ocorrencias','tcos','unidades','escolas',
     'territorio_cpc_bairro_aliases','territorio_cpc_bairros','territorio_cpc_setores','territorio_cpc_sisc','territorio_cpc_aisc',
     'cipa_ocorrencias_ambientais','cipa_fauna','cipa_termos_embargo','cipa_autos_infracao',
     'cipg_servicos_guarda','cipg_eventos_guarda',
