@@ -51,7 +51,10 @@ const leitor={
   unidades:async()=>{leituras++;return unidades},
   ocorrencias:async(i,f)=>{leituras++;return occ.filter(o=>noPeriodo(o.data_ocorrencia,i,f))},
   tcos:async(i,f)=>{leituras++;return tcos.filter(o=>noPeriodo(o.data_tco,i,f))},
-  especializada:async t=>{leituras++;return especial[t]}
+  especializada:async t=>{leituras++;return especial[t]},
+  completas:async ids=>{leituras++;return occ.filter(o=>ids.includes(o.id)).map(o=>({...o,historico_resumido:'HISTÓRICO DO '+o.numero_bo,componente_2:'CB PM TESTE'}))},
+  buscarBo:async v=>{leituras++;return occ.filter(o=>o.numero_bo.toUpperCase().includes(v.toUpperCase())).slice(0,20).map(o=>o.id)},
+  vinculos:async ids=>{leituras++;return tcos.filter(t=>ids.includes(t.ocorrencia_id)).map(t=>({tipo:'tcos',ocorrencia_id:t.ocorrencia_id,r:t}))}
 };
 
 // ---------- código ORIGINAL dos painéis, carregado como no navegador
@@ -100,7 +103,7 @@ function carregarPainelOriginal(){
   assert.equal(init.result.protocolVersion,'2025-06-18');assert.match(init.result.instructions,/somente leitura/);
   assert.equal((await req({jsonrpc:'2.0',method:'notifications/initialized'})).status,202);
   const lista=(await (await req(rpc('tools/list'))).json()).result.tools;
-  assert.deepEqual(lista.map(t=>t.name),['consultar_dicionario','indicadores_cpc','estatisticas','serie_temporal','comparar_periodos','listar_ocorrencias','indicadores_especializados']);
+  assert.deepEqual(lista.map(t=>t.name),['consultar_dicionario','indicadores_cpc','estatisticas','serie_temporal','comparar_periodos','listar_ocorrencias','detalhar_ocorrencia','identidade_visual','indicadores_especializados']);
   for(const t of lista)assert.deepEqual([t.annotations.readOnlyHint,t.annotations.destructiveHint],[true,false]);
 
   // 3) Nenhuma via de escrita/SQL: rejeitado antes de qualquer leitura.
@@ -206,6 +209,38 @@ function carregarPainelOriginal(){
     assert.equal(nat.total_encontrado,est.total,'lista concilia com estatisticas');
     assert.match((await chamar('listar_ocorrencias',{inicio:'2026-01-01',fim:'2026-03-31',limite:101})).erro,/entre 1 e 100/);
     assert.match((await chamar('listar_ocorrencias',{inicio:'2026-01-01',fim:'2026-03-31',sql:'x'})).erro,/Parâmetro não suportado/);
+    const comp=await chamar('listar_ocorrencias',{inicio:'2026-01-01',fim:'2026-03-31',completo:true,limite:5});
+    assert.equal(comp.ocorrencias.length,5);assert.ok(comp.ocorrencias.every(x=>x.registro_completo&&/^HISTÓRICO DO BO-/.test(x.registro_completo.historico_resumido)));
+    assert.match((await chamar('listar_ocorrencias',{inicio:'2026-01-01',fim:'2026-03-31',completo:true,limite:21})).erro,/entre 1 e 20/);
+  }
+
+  // 8c) detalhar_ocorrencia: cadastro completo + vínculos.
+  {
+    const d=await chamar('detalhar_ocorrencia',{numero_bo:'bo-1000'});
+    assert.equal(d.encontrados,1);assert.equal(d.registros[0].numero_bo,'BO-1000');assert.equal(d.registros[0].componente_2,'CB PM TESTE');
+    assert.equal(d.registros[0].vinculados.tcos.length,1,'TCO vinculado ao BO');
+    assert.equal((await chamar('detalhar_ocorrencia',{numero_bo:'NAO-EXISTE'})).encontrados,0);
+    assert.match((await chamar('detalhar_ocorrencia',{})).erro,/numero_bo ou id/);
+    assert.match((await chamar('detalhar_ocorrencia',{id:"1'; DROP"})).erro,/UUID/);
+  }
+
+  // 8d) identidade_visual: logo e cabeçalho mudam com a unidade.
+  {
+    const raw=await (await req(rpc('tools/call',{name:'identidade_visual',arguments:{unidade:'2BPM'}}))).json();
+    const v=raw.result.structuredContent,imgs=raw.result.content.filter(c=>c.type==='image');
+    assert.equal(v.capa.logo_esquerda.chave,'PMRR');assert.equal(v.capa.logo_direita.chave,'2BPM');
+    assert.deepEqual(v.capa.cabecalho,['ESTADO DE RORAIMA','POLÍCIA MILITAR DE RORAIMA','COMANDO DE POLICIAMENTO DA CAPITAL - CPC','UNIDADE 2BPM','“Amazônia: Patrimônio dos Brasileiros”']);
+    assert.equal(v.capa.titulo,'RELATÓRIO DE ANÁLISE DE DADOS ESTATÍSTICOS');assert.ok(v.modelo.secoes.length>=4);
+    assert.equal(imgs.length,2);assert.ok(imgs.every(i=>/^image\/(png|jpeg)$/.test(i.mimeType)&&i.data.length>1000));
+    assert.ok(!('_imagens' in v));
+    const ch=await chamar('identidade_visual',{unidade:'CHOQUE',incluir_imagens:false});
+    assert.equal(ch.capa.logo_direita.chave,'CHOQUE');assert.deepEqual(ch.capa.cabecalho.slice(3,5),['UNIDADE BOPE','UNIDADE CHOQUE']);
+    assert.equal((await chamar('identidade_visual',{unidade:'2CIA'})).capa.logo_direita.chave,'2BPM','sem logo própria usa a da unidade superior');
+    const cpc=await chamar('identidade_visual',{});
+    assert.equal(cpc.capa.logo_direita.chave,'CPC');assert.equal(cpc.capa.cabecalho.length,4);
+    assert.equal((await chamar('identidade_visual',{unidade:'CIPA'})).capa.titulo,'RELATÓRIO ESTATÍSTICO DE POLICIAMENTO AMBIENTAL');
+    const {LOGOS}=await import(pathToFileURL(path.join(dir,'logos.mjs')).href);
+    for(const [k,l] of Object.entries(LOGOS))assert.equal(l.origem_sha256,createHash('sha256').update(fs.readFileSync(path.join(raiz,l.arquivo))).digest('hex'),'logos.mjs desatualizado: '+k+' (rode node scripts/gerar-muse-logos.cjs)');
   }
 
   // 9) Contratos estáticos: Edge só lê; migração só concede leitura e se autoverifica.

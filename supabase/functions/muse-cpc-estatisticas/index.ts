@@ -16,9 +16,9 @@ import {criarHandler} from './nucleo.mjs';
 const PAPEL='sie_cpc_muse_leitor';
 for(const oid of [1082,1114,1184,1083,1266])pg.types.setTypeParser(oid,v=>v);
 
-// Campos repassados ao núcleo. Número do BO, endereço, coordenadas, comandante
-// e VTR saem apenas por listar_ocorrencias (autorizado pelo responsável).
-// Textos livres (histórico/observação) não saem do banco.
+// Campos repassados ao núcleo para estatística e listagem. O cadastro completo
+// (histórico, observações, guarnição, pessoas) sai por SQL.completas, apenas em
+// listar_ocorrencias(completo) e detalhar_ocorrencia (autorizado pelo responsável).
 const CAMPOS_OCORRENCIA=['id','numero_bo','endereco','endereco_formatado','latitude','longitude','comandante','vtr','data_ocorrencia','hora_inicial','turno','tipo_registro','status_atendimento','ocorrencia','crime','naturezas_itens',
  'bairro','territorio_bairro','aisc','sisc','setor','companhia','municipio','unidade_id','unidade_sigla','subunidade_operacional_id','subunidade_operacional_sigla',
  'unidade_territorial_sigla','numero_prisoes','numero_conduzidos','conducoes_operacionais','orientacoes','foragidos','veiculos_restricao','veiculos_recuperados',
@@ -38,6 +38,18 @@ const SQL={
  tcos:`SELECT (SELECT jsonb_object_agg(k, x->k) FROM unnest($3::text[]) k) AS r
    FROM jsonb_array_elements(public.obter_tcos_dashboard_territorial($1::date,$2::date)) x`,
  unidades:`SELECT id::text, sigla, nome, parent_id::text, tipo FROM public.unidades WHERE ativo IS TRUE ORDER BY sigla`,
+ // Cadastro completo: todas as colunas, menos o controle técnico de sincronização.
+ completas:`SELECT to_jsonb(o) - ARRAY['sync_id','sync_version','sync_origin','sync_status','last_synced_at','sync_error']
+   || jsonb_build_object('unidade_sigla', u.sigla, 'subunidade_operacional_sigla', su.sigla) AS r
+   FROM public.ocorrencias o LEFT JOIN public.unidades u ON u.id = o.unidade_id LEFT JOIN public.unidades su ON su.id = o.subunidade_operacional_id
+   WHERE o.id = ANY($1::uuid[]) AND o.ativo IS NOT FALSE ORDER BY o.data_ocorrencia DESC, o.hora_inicial DESC NULLS LAST LIMIT 100`,
+ buscarBo:`SELECT o.id::text AS id FROM public.ocorrencias o
+   WHERE o.ativo IS NOT FALSE AND strpos(upper(o.numero_bo), upper($1::text)) > 0 ORDER BY o.data_ocorrencia DESC LIMIT 20`,
+ vinculos:`SELECT 'tcos' AS tipo, t.ocorrencia_id::text AS ocorrencia_id, to_jsonb(t) AS r FROM public.tcos t WHERE t.ocorrencia_id = ANY($1::uuid[])
+   UNION ALL SELECT 'cipa_ocorrencia_ambiental', a.ocorrencia_id::text, to_jsonb(a) FROM public.cipa_ocorrencias_ambientais a WHERE a.ocorrencia_id = ANY($1::uuid[])
+   UNION ALL SELECT 'cipa_autos_infracao', a.ocorrencia_id::text, to_jsonb(a) FROM public.cipa_autos_infracao a WHERE a.ocorrencia_id = ANY($1::uuid[])
+   UNION ALL SELECT 'cipa_termos_embargo', e.ocorrencia_id::text, to_jsonb(e) FROM public.cipa_termos_embargo e WHERE e.ocorrencia_id = ANY($1::uuid[])
+   UNION ALL SELECT 'cipa_fauna', f.ocorrencia_id::text, to_jsonb(f) FROM public.cipa_fauna f WHERE f.ocorrencia_id = ANY($1::uuid[])`,
  // Mesmas colunas/datas de cpc-indicadores-dashboard.js, cipa-home.js e cipg-home.js.
  GIRO:`SELECT id::text,unidade_id::text,registrado_em,quantidade_pessoas,tipo_abordagem,bairro FROM public.giro_abordagens
    WHERE registrado_em >= ($1::text||'T00:00:00-04:00')::timestamptz AND registrado_em <= ($2::text||'T23:59:59.999-04:00')::timestamptz`,
@@ -100,6 +112,9 @@ const leitor={
  ocorrencias:async(i,f)=>linhas(await ler(SQL.ocorrencias,[i,f,CAMPOS_OCORRENCIA,MARCA])),
  tcos:async(i,f)=>linhas(await ler(SQL.tcos,[i,f,CAMPOS_TCO])),
  unidades:async()=>ler(SQL.unidades,[]),
+ completas:async ids=>linhas(await ler(SQL.completas,[ids.slice(0,100)])),
+ buscarBo:async v=>(await ler(SQL.buscarBo,[v])).map(x=>x.id),
+ vinculos:async ids=>ler(SQL.vinculos,[ids.slice(0,100)]),
  async especializada(tipo,i,f){
   if(tipo==='CIPA'){const [fauna,embargos,autos]=await Promise.all([ler(SQL.CIPA_FAUNA,[i,f]),ler(SQL.CIPA_EMBARGOS,[i,f]),ler(SQL.CIPA_AUTOS,[i,f])]);return {fauna,embargos,autos}}
   if(tipo==='CIPG'){const [servicos,eventos]=await Promise.all([ler(SQL.CIPG_SERVICOS,[i,f]),ler(SQL.CIPG_EVENTOS,[i,f])]);return {servicos,eventos}}
@@ -110,7 +125,7 @@ const leitor={
 // Cache curto por isolamento: uma conversa costuma repetir o mesmo período.
 const cache=new Map();
 function memo(nome,fn){return async(...a)=>{const k=nome+'|'+a.join('|'),c=cache.get(k);if(c&&Date.now()-c.t<60000)return c.v;const v=await fn(...a);if(cache.size>40)cache.clear();cache.set(k,{t:Date.now(),v});return v}}
-const leitorCache={ocorrencias:memo('o',leitor.ocorrencias),tcos:memo('t',leitor.tcos),unidades:memo('u',leitor.unidades),especializada:memo('e',leitor.especializada)};
+const leitorCache={ocorrencias:memo('o',leitor.ocorrencias),tcos:memo('t',leitor.tcos),unidades:memo('u',leitor.unidades),especializada:memo('e',leitor.especializada),completas:leitor.completas,buscarBo:leitor.buscarBo,vinculos:leitor.vinculos};
 
 const handler=criarHandler({
  leitor:leitorCache,

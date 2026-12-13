@@ -1,10 +1,12 @@
 // Núcleo do conector MCP estatístico do SIE-CPC para o Muse (produção, somente leitura).
 // Sem SQL livre e sem escrita. Agregados calculados com o mesmo código dos
-// dashboards (vendor.mjs) e, em listar_ocorrencias, BOs individuais com
-// número, endereço, comandante, VTR e coordenadas (no máximo 100 por página).
+// dashboards (vendor.mjs); BOs individuais com todos os campos cadastrados
+// (listar_ocorrencias / detalhar_ocorrencia, autorizado pelo responsável do
+// sistema); identidade visual das unidades para a capa dos relatórios.
 import {carregarModulosDashboard} from './vendor.mjs';
+import {LOGOS} from './logos.mjs';
 
-export const VERSAO='1.1.0';
+export const VERSAO='1.2.0';
 const M=carregarModulosDashboard();
 const D=M.dashboard;
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
@@ -359,23 +361,25 @@ async function compararPeriodos(leitor,args){
   return out;
 }
 // ---------------------------------------------------------------- BOs individuais
-// Autorizado pelo responsável do sistema: número do BO, endereço, comandante,
-// VTR e coordenadas. Textos livres (histórico/observação) continuam no banco.
-export const MAX_LISTA=100;
+// Autorizado pelo responsável do sistema: todos os campos cadastrados do BO,
+// inclusive histórico, observações, componentes da guarnição e pessoas.
+export const MAX_LISTA=100,MAX_COMPLETO=20;
 const txt=v=>{const t=String(v??'').replace(/\s+/g,' ').trim();return t&&!D.ehNaoInformado(t)?t:null};
 const coord=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null};
 const ordemBo=o=>String(o.data_ocorrencia||'').slice(0,10)+' '+String(o.hora_inicial||'').slice(0,8);
 async function listarOcorrencias(leitor,args){
-  const campos=['inicio','fim','unidade','filtros','numero_bo','endereco','limite','pagina','incluir_atividades_cavalaria'];
+  const campos=['inicio','fim','unidade','filtros','numero_bo','endereco','limite','pagina','incluir_atividades_cavalaria','completo'];
   if(!plain(args)||!Object.keys(args).every(k=>campos.includes(k)))throw new ErroEntrada('Parâmetro não suportado em listar_ocorrencias. Use: '+campos.join(', ')+'.');
   const p=validarPeriodo({inicio:args.inicio,fim:args.fim});
-  const limite=args.limite===undefined?50:args.limite;
-  if(!Number.isSafeInteger(limite)||limite<1||limite>MAX_LISTA)throw new ErroEntrada('limite deve ser inteiro entre 1 e '+MAX_LISTA+'; use pagina para ver o restante.');
+  const teto=args.completo===true?MAX_COMPLETO:MAX_LISTA;
+  const limite=args.limite===undefined?Math.min(50,teto):args.limite;
+  if(!Number.isSafeInteger(limite)||limite<1||limite>teto)throw new ErroEntrada('limite deve ser inteiro entre 1 e '+teto+(args.completo===true?' com completo=true':'')+'; use pagina para ver o restante.');
   const pagina=args.pagina===undefined?1:args.pagina;
   if(!Number.isSafeInteger(pagina)||pagina<1||pagina>100000)throw new ErroEntrada('pagina deve ser inteiro a partir de 1.');
   for(const k of ['numero_bo','endereco'])if(args[k]!==undefined&&(typeof args[k]!=='string'||!args[k].trim()||args[k].length>120))throw new ErroEntrada(k+' inválido.');
   if(args.unidade!==undefined&&(typeof args.unidade!=='string'||args.unidade.length>40))throw new ErroEntrada('unidade inválida.');
   if(args.incluir_atividades_cavalaria!==undefined&&typeof args.incluir_atividades_cavalaria!=='boolean')throw new ErroEntrada('incluir_atividades_cavalaria deve ser booleano.');
+  if(args.completo!==undefined&&typeof args.completo!=='boolean')throw new ErroEntrada('completo deve ser booleano.');
   const unidades=await leitor.unidades();
   const escopo=filtroUnidade(unidades,args.unidade);
   let rows=escopo.filtrar(await leitor.ocorrencias(p.inicio,p.fim));
@@ -385,18 +389,88 @@ async function listarOcorrencias(leitor,args){
   if(args.numero_bo!==undefined){const k=chave(args.numero_bo.trim());rows=rows.filter(o=>chave(o.numero_bo||'').includes(k))}
   if(args.endereco!==undefined){const k=chave(args.endereco.trim());rows=rows.filter(o=>chave(o.endereco_formatado||'').includes(k)||chave(o.endereco||'').includes(k))}
   rows=[...rows].sort((a,b)=>ordemBo(b).localeCompare(ordemBo(a))||String(b.numero_bo||'').localeCompare(String(a.numero_bo||'')));
-  const ini=(pagina-1)*limite;
+  const ini=(pagina-1)*limite,sel=rows.slice(ini,ini+limite);
+  let completos=null;
+  if(args.completo===true&&sel.length){const r=await leitor.completas(sel.map(o=>String(o.id)));completos=new Map(r.map(x=>[String(x.id),x]))}
   return {periodo:{inicio:p.inicio,fim:p.fim},unidade:escopo.sigla,total_encontrado:rows.length,pagina,por_pagina:limite,total_paginas:Math.ceil(rows.length/limite),
     atividades_cavalaria_excluidas:atividadesExcluidas,
-    ocorrencias:rows.slice(ini,ini+limite).map(o=>({
+    ocorrencias:sel.map(o=>({
       numero_bo:txt(o.numero_bo),data:o.data_ocorrencia?String(o.data_ocorrencia).slice(0,10):null,hora:o.hora_inicial?String(o.hora_inicial).slice(0,5):null,
       naturezas:M.naturezas.nomes(o),natureza_registrada:txt(o.ocorrencia),tipo_registro:txt(o.tipo_registro),status_atendimento:txt(o.status_atendimento),
       unidade:txt(o.unidade_sigla),subunidade:txt(o.subunidade_operacional_sigla),
       bairro:txt(o.bairro),bairro_territorial:txt(o.territorio_bairro),aisc:txt(o.aisc),
       endereco:txt(o.endereco_formatado)||txt(o.endereco),latitude:coord(o.latitude),longitude:coord(o.longitude),
-      comandante:txt(o.comandante),vtr:txt(o.vtr)
+      comandante:txt(o.comandante),vtr:txt(o.vtr),
+      ...(completos?{registro_completo:completos.get(String(o.id))||null}:{})
     })),
-    observacao:'Ordenado do mais recente para o mais antigo. Nomes de vítimas e suspeitos não existem em campos estruturados do sistema e não são devolvidos.'};
+    observacao:'Ordenado do mais recente para o mais antigo. Use completo=true (ou detalhar_ocorrencia) para todos os campos cadastrados, inclusive histórico, observações e pessoas envolvidas.'};
+}
+
+// Registro completo de um BO: todas as colunas da tabela ocorrencias (exceto
+// controle técnico de sincronização) e os registros vinculados (TCO, CIPA).
+async function detalharOcorrencia(leitor,args){
+  if(!keysOk(args,['numero_bo','id'])||(args.numero_bo===undefined)===(args.id===undefined))throw new ErroEntrada('Informe numero_bo ou id (apenas um).');
+  const v=args.numero_bo??args.id;
+  if(typeof v!=='string'||!v.trim()||v.length>120)throw new ErroEntrada('Valor inválido.');
+  if(args.id!==undefined&&!/^[0-9a-f-]{36}$/i.test(v.trim()))throw new ErroEntrada('id deve ser um UUID.');
+  const ids=args.id!==undefined?[v.trim().toLowerCase()]:(await leitor.buscarBo(v.trim())).map(String);
+  if(!ids.length)return {encontrados:0,registros:[],observacao:'Nenhum BO encontrado no universo do CPC com esse número.'};
+  const [regs,vinc]=await Promise.all([leitor.completas(ids),leitor.vinculos(ids)]);
+  const porOc=new Map();
+  for(const x of vinc){const k=String(x.ocorrencia_id||'');if(!porOc.has(k))porOc.set(k,{});const g=porOc.get(k);(g[x.tipo]||(g[x.tipo]=[])).push(x.r)}
+  return {encontrados:regs.length,registros:regs.map(r=>({...r,vinculados:porOc.get(String(r.id))||{}})),
+    observacao:regs.length>=20?'Mostrando os 20 mais recentes que contêm esse número; refine a busca.':undefined};
+}
+
+// ---------------------------------------------------------------- identidade visual
+const SITE='https://estatisticas2bpm.github.io/sistema-estatisticas/';
+const LEMA='“Amazônia: Patrimônio dos Brasileiros”';
+const MODELOS={
+  TERRITORIAL:{titulo:'RELATÓRIO DE ANÁLISE DE DADOS ESTATÍSTICOS',secoes:[
+    '1. DOCUMENTAÇÕES EMITIDAS PELA UNIDADE — Documentos e indicadores operacionais (BO, Tático Setorial, AME - Maria da Penha / Violência Doméstica, TCO)',
+    '2. PRINCIPAIS TIPOS DE OCORRÊNCIAS NA UNIDADE OPERACIONAL — Classificação das ocorrências - Top 15 (item, descrição, frequência, bairros recorrentes, faixa etária); gráfico das principais ocorrências; volume das ocorrências / principais bairros; gráfico dos principais bairros; quadro por dias da semana / turno; gráficos por dia e turno; ruas e avenidas com predominância de ocorrências; infratores e vítimas por nacionalidade',
+    '3. INFORMAÇÕES GERAIS SOBRE ATUAÇÕES DA UNIDADE — Armas e munições; entorpecentes, arma branca, trânsito e resistência; ocorrências por comandantes de viaturas',
+    '4. MÍDIAS DE DADOS ESTATÍSTICOS DE PRODUTIVIDADE — conduções, orientações, foragidos capturados, descumprimento de cautelares, ocorrências com armas/drogas/veículos recuperados']},
+  CPC:{titulo:'RELATÓRIO DE ANÁLISE DE DADOS ESTATÍSTICOS',secoes:[
+    '1. INDICADORES CONSOLIDADOS DO CPC — cartões de indicadores_cpc (consolidado)',
+    '2. INDICADORES POR UNIDADE — um quadro por unidade subordinada (indicadores_cpc por unidade); recortes das subunidades do BOPE não somam ao total',
+    '3. PRINCIPAIS TIPOS DE OCORRÊNCIAS E BAIRROS — Top 15 naturezas, bairros, dias da semana e turnos',
+    '4. EVOLUÇÃO NO PERÍODO — série mensal e comparação com o período anterior',
+    '5. ATUAÇÃO DAS UNIDADES ESPECIALIZADAS — CIPA, CIPG, GIRO, Cavalaria e CIPTUR (indicadores_especializados)']},
+  CIPA:{titulo:'RELATÓRIO ESTATÍSTICO DE POLICIAMENTO AMBIENTAL',secoes:['1. APRESENTAÇÃO E SÍNTESE EXECUTIVA','2. OCORRÊNCIAS E PERFIL OPERACIONAL','3. DISTRIBUIÇÃO TERRITORIAL','4. EVOLUÇÃO MENSAL DA PRODUTIVIDADE','5. AUTOS DE INFRAÇÃO E MULTAS','6. EMBARGOS E NOTIFICAÇÕES','7. FAUNA: ESPÉCIES E DESTINAÇÃO','8. EDUCAÇÃO AMBIENTAL','9. DOCUMENTOS E PROCEDIMENTOS']},
+  CAVALARIA:{titulo:'RELATÓRIO ESTATÍSTICO DE PRODUTIVIDADE DA CAVALARIA',secoes:['1. Indicadores e comparativo de produtividade','2. Serviços por modalidade e localidade','3. Ocorrências (BOs/PPEs) do cadastro unificado']},
+  CIPG:{titulo:'RELATÓRIO ESTATÍSTICO DE SERVIÇOS DE GUARDA',secoes:['1. Serviços e produtividade no período','2. Instituições, postos e acontecimentos']},
+  CIPTUR:{titulo:'RELATÓRIO ESTATÍSTICO DE FISCALIZAÇÃO DE TRÂNSITO',secoes:['1. Autos de infração de trânsito e remoções','2. Infrações por código e tipo de veículo removido','3. Ocorrências (BOs) da unidade','4. Evolução mensal']},
+  GIRO:{titulo:'RELATÓRIO ESTATÍSTICO DE ABORDAGENS',secoes:['1. Abordagens e pessoas abordadas','2. Abordagens por tipo e bairro','3. Ocorrências (BOs) da unidade','4. Evolução mensal']}
+};
+const MODELO_DE={CPC:'CPC','1BPM':'TERRITORIAL','2BPM':'TERRITORIAL',BOPE:'TERRITORIAL',CANIL:'TERRITORIAL',CHOQUE:'TERRITORIAL',FORCA_TATICA:'TERRITORIAL',GATE:'TERRITORIAL',
+  CIPA:'CIPA',CAVALARIA:'CAVALARIA',CIPG:'CIPG',CIPTUR:'CIPTUR',GIRO:'GIRO'};
+const logoInfo=k=>LOGOS[k]?{chave:k,arquivo:LOGOS[k].arquivo,url:SITE+LOGOS[k].arquivo,mime:LOGOS[k].mime}:null;
+async function identidadeVisual(leitor,args){
+  if(!keysOk(args,['unidade','incluir_imagens']))throw new ErroEntrada('Use unidade e, opcionalmente, incluir_imagens.');
+  if(args.incluir_imagens!==undefined&&typeof args.incluir_imagens!=='boolean')throw new ErroEntrada('incluir_imagens deve ser booleano.');
+  const unidades=await leitor.unidades();
+  const sigla=args.unidade===undefined?'CPC':String(args.unidade).trim().toUpperCase();
+  const u=sigla==='CPC'?unidades.find(x=>siglaDe(x)==='CPC'):acharUnidade(unidades,sigla);
+  if(!u)throw new ErroEntrada('Unidade desconhecida. Use consultar_dicionario.');
+  const s=siglaDe(u),pai=unidades.find(x=>String(x.id)===String(u.parent_id));
+  const linhas=['ESTADO DE RORAIMA','POLÍCIA MILITAR DE RORAIMA','COMANDO DE POLICIAMENTO DA CAPITAL - CPC'];
+  if(s!=='CPC'){
+    if(pai&&siglaDe(pai)!=='CPC')linhas.push(String(pai.nome||pai.sigla).toUpperCase());
+    linhas.push(String(u.nome||s).replace(/\s*—\s*CIPTUR$/,'').toUpperCase());
+  }
+  linhas.push(LEMA);
+  const modelo=MODELOS[MODELO_DE[s]||'TERRITORIAL'];
+  const direita=LOGOS[s]?s:(pai&&LOGOS[siglaDe(pai)]?siglaDe(pai):'CPC');
+  const out={unidade:s,nome:u.nome||s,
+    capa:{logo_esquerda:logoInfo('PMRR'),logo_direita:logoInfo(direita),cabecalho:linhas,titulo:modelo.titulo,subtitulo:'RELATÓRIO DO PERÍODO – {DATA INICIAL POR EXTENSO} A {DATA FINAL POR EXTENSO}',rodape:['BOA VISTA - RR','{ANO}']},
+    cabecalho_paginas:['RELATÓRIO DO PERÍODO – {PERÍODO POR EXTENSO}',s==='CPC'?'COMANDO DE POLICIAMENTO DA CAPITAL - CPC':String(u.nome||s).replace(/\s*—\s*CIPTUR$/,'').toUpperCase()],
+    rodape_paginas:'Página {N} de {TOTAL}',
+    modelo:{secoes:modelo.secoes,sumario:'Página 2: SUMÁRIO com as seções e páginas.'},
+    layout:'A4 retrato. Capa: brasão da PMRR à esquerda, logo da unidade à direita, cabeçalho centralizado em negrito; título e subtítulo no centro da página; BOA VISTA - RR e o ano no rodapé. Tabelas com faixa de título azul-petróleo (#1597ab) e cabeçalho de colunas na mesma cor, texto branco.',
+    observacao:'As imagens das logos vêm anexadas a esta resposta (logo_esquerda e logo_direita, nessa ordem) e também estão nas URLs públicas indicadas.'};
+  if(args.incluir_imagens!==false)out._imagens=['PMRR',direita].map(k=>({type:'image',data:LOGOS[k].base64,mimeType:LOGOS[k].mime}));
+  return out;
 }
 async function dicionario(leitor){
   const unidades=await leitor.unidades();
@@ -416,8 +490,9 @@ async function dicionario(leitor){
       'Naturezas seguem a consolidação estatística do dashboard; um BO pode contar em mais de uma natureza.',
       'Valores "não informado" são separados dos grupos, como no dashboard.',
       'Período máximo de 366 dias por consulta.',
-      'listar_ocorrencias devolve BOs individuais (número, data, hora, naturezas, bairro, unidade, endereço, coordenadas, comandante e VTR), no máximo '+MAX_LISTA+' por página.',
-      'Nomes de vítimas e suspeitos e textos livres do histórico não são devolvidos.'
+      'listar_ocorrencias devolve BOs individuais (número, data, hora, naturezas, bairro, unidade, endereço, coordenadas, comandante e VTR), no máximo '+MAX_LISTA+' por página; com completo=true traz todos os campos cadastrados, no máximo '+MAX_COMPLETO+' por página.',
+      'detalhar_ocorrencia devolve o cadastro completo de um BO (histórico, observações, guarnição, pessoas envolvidas, apreensões) e os registros vinculados (TCO, CIPA).',
+      'Para relatórios, use identidade_visual(unidade): traz logos, cabeçalho da capa e seções do modelo de cada unidade.'
     ]
   };
 }
@@ -443,7 +518,11 @@ export const FERRAMENTAS=[
   {name:'comparar_periodos',description:'Compara uma medida entre dois períodos (diferença e variação %), opcionalmente por grupo.',inputSchema:sch({atual:PERIODO,anterior:PERIODO,...CONSULTA},['atual','anterior']),run:compararPeriodos},
   {name:'listar_ocorrencias',description:'Lista BOs individuais com número do BO, data, hora, naturezas, bairro, unidade, endereço, coordenadas, comandante e VTR. Aceita os mesmos filtros de estatisticas, mais busca por numero_bo e endereco. Máximo de '+MAX_LISTA+' por página; use pagina para continuar.',
    inputSchema:sch({inicio:DATA,fim:DATA,unidade:UNIDADE,filtros:CONSULTA.filtros,numero_bo:{type:'string',description:'Número do BO (ou parte dele).'},endereco:{type:'string',description:'Trecho do endereço.'},
-     limite:{type:'integer',minimum:1,maximum:MAX_LISTA},pagina:{type:'integer',minimum:1},incluir_atividades_cavalaria:{type:'boolean'}},['inicio','fim']),run:listarOcorrencias},
+     limite:{type:'integer',minimum:1,maximum:MAX_LISTA},pagina:{type:'integer',minimum:1},incluir_atividades_cavalaria:{type:'boolean'},completo:{type:'boolean',description:'true traz todos os campos cadastrados de cada BO (histórico etc.); máximo de 20 por página.'}},['inicio','fim']),run:listarOcorrencias},
+  {name:'detalhar_ocorrencia',description:'Cadastro completo de um BO: todos os campos (histórico, observações, componentes da guarnição, pessoas envolvidas, apreensões, endereço, coordenadas) e registros vinculados (TCO, CIPA). Busca por número do BO ou id.',
+   inputSchema:sch({numero_bo:{type:'string'},id:{type:'string'}}),run:detalharOcorrencia},
+  {name:'identidade_visual',description:'Identidade visual e modelo de relatório de uma unidade: logo da PMRR e da unidade (imagens anexadas e URLs), linhas do cabeçalho da capa, título, cabeçalho/rodapé das páginas e seções do relatório. Use antes de gerar qualquer relatório; a logo e o modelo mudam conforme a unidade.',
+   inputSchema:sch({unidade:UNIDADE,incluir_imagens:{type:'boolean',description:'Padrão true.'}}),run:identidadeVisual},
   {name:'indicadores_especializados',description:'Indicadores próprios da CIPA, CIPG, GIRO, Cavalaria e CIPTUR (fauna, embargos, multas, serviços de guarda, abordagens, autos de trânsito), com série e agrupamentos.',inputSchema:sch({unidade:{type:'string',enum:ESPECIALIZADAS},inicio:DATA,fim:DATA,agrupar_por:{type:'string'}},['unidade','inicio','fim']),run:indicadoresEspecializados}
 ].map(t=>({...t,annotations:{...RO,title:t.name}}));
 
@@ -463,7 +542,7 @@ export function criarMcp({leitor,log=()=>{}}){
     if(msg.method==='initialize'){
       const v=typeof p.protocolVersion==='string'&&VERSOES.includes(p.protocolVersion)?p.protocolVersion:VERSOES[0];
       return ok(id,{protocolVersion:v,serverInfo:{name:'sie-cpc-estatisticas',version:VERSAO},capabilities:{tools:{listChanged:false}},
-        instructions:'Dados reais de produção do SIE-CPC, somente leitura. As ferramentas estatísticas usam as mesmas regras dos dashboards; listar_ocorrencias traz BOs individuais (dados sensíveis: use apenas para fins de serviço). Comece por consultar_dicionario. Informe sempre período, unidade e critério ao apresentar números.'});
+        instructions:'Dados reais de produção do SIE-CPC, somente leitura. As ferramentas estatísticas usam as mesmas regras dos dashboards; listar_ocorrencias e detalhar_ocorrencia trazem BOs individuais com todos os campos cadastrados (dados sensíveis: use apenas para fins de serviço). Antes de gerar um relatório, chame identidade_visual com a unidade para usar a logo, o cabeçalho e as seções corretas. Comece por consultar_dicionario. Informe sempre período, unidade e critério ao apresentar números.'});
     }
     if(msg.method==='ping')return ok(id,{});
     if(msg.method==='tools/list')return ok(id,{tools:lista});
@@ -473,9 +552,9 @@ export function criarMcp({leitor,log=()=>{}}){
     if(!plain(args))return err(id,-32602,'Argumentos inválidos');
     const t0=Date.now();
     try{
-      const r=await FERRAMENTAS.find(t=>t.name===p.name).run(leitor,args);
+      const {_imagens=[],...r}=await FERRAMENTAS.find(t=>t.name===p.name).run(leitor,args);
       log({ferramenta:p.name,resultado:'ok',ms:Date.now()-t0});
-      return ok(id,{content:[{type:'text',text:JSON.stringify({ambiente:'PRODUÇÃO — somente leitura',...r})}],structuredContent:r,isError:false});
+      return ok(id,{content:[{type:'text',text:JSON.stringify({ambiente:'PRODUÇÃO — somente leitura',...r})},..._imagens],structuredContent:r,isError:false});
     }catch(e){
       const entrada=e instanceof ErroEntrada;
       log({ferramenta:p.name,resultado:entrada?'entrada_invalida':'falha_leitura',ms:Date.now()-t0});
