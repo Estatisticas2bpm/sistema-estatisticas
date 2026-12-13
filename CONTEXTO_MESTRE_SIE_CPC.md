@@ -1047,3 +1047,23 @@ Adicionado script `tests/muse-analytics-v3-login-check.sql` ao PR #166 (commit 5
 **Próxima ação sugerida:** decidir o merge do PR #166 e o destino do token pessoal do Supabase.
 
 **Controle desta atualização:** foi alterado somente este arquivo, na branch documental. Nenhum merge na `main`, publicação ou alteração funcional foi provocada por esta documentação.
+
+### Ajustes analíticos do conector Muse (versão 1.4.0) — 13/12/2026 (horário de Boa Vista)
+
+**Checkpoint documental 2026-12-13.01.** Pedido do responsável: cinco ajustes na função `muse-cpc-estatisticas`, somente leitura, sem alterar o sistema nem os dashboards. Status: **IMPLEMENTADO, TESTADO e PUBLICADO** (função versão 7). Uso real no Muse ainda **PENDENTE** de conferência.
+
+1. **Ranking por comandante e por VTR** em `estatisticas` (`agrupar_por: comandante | vtr`). Cada grupo devolve nome, unidade e quantidade (com `unidades` quando o nome aparece em mais de uma e `grafias_unificadas`). Funciona com qualquer medida (ocorrências, prisões etc.).
+2. **CIPTUR em reais sem agrupamento:** `indicadores_especializados` traz `valor_total_multas_reais` na raiz e nos detalhes; `indicadores_cpc` traz `multas_transito` no cartão da CIPTUR.
+3. **Critério de contagem explícito** em toda contagem (`estatisticas`, `comparar_periodos`, `listar_ocorrencias`, `indicadores_cpc`, `indicadores_especializados`): bloco `criterio` com o critério usado e os totais rotulados — registros emitidos pela unidade, somente BO emitidos (linha "BO" do relatório), por tipo de registro (BO/TS/AME) e ocorrências territoriais (área da unidade). Novo parâmetro `criterio: emitidos | territorial` (padrão `emitidos`, igual aos dashboards). Unidade sem território recebe `ocorrencias_territoriais: null` e recusa `criterio=territorial`. Constatado: a diferença entre os dois números do relatório do 2º BPM vem do tipo de registro (todos os registros × somente BO), e o número territorial é um terceiro valor distinto.
+4. **Seções do relatório padrão:** `agrupar_por: rua` (com turno e naturezas predominantes, igual a `rank(d,'endereco')` do relatório); `agrupar_por: natureza` passa a trazer bairros recorrentes e faixa etária dos infratores; `agrupar_por: nacionalidade_sexo` com `medida: vitimas | infratores` (mesmas regras de `pessoasRelatorio`, sem "não informada" e só sexo M/F).
+5. **Normalização de comandante** pela mesma regra do relatório (`chaveComandanteRel`): "SGT PM X" e "SGT X" contam juntos. Graduação diferente ("3º SGT X" × "SGT X") continua separada, como no relatório.
+
+**Implementação:** `scripts/gerar-muse-cpc-vendor.cjs` passa a copiar literalmente os auxiliares do `relatorio.html` (rank, normalização de comandante, nacionalidade, sexo, pessoas, naturezas), conferidos por SHA-256 como os demais módulos. `nucleo.mjs` versão 1.4.0. `index.ts` e o banco **não** foram alterados; nenhuma migração nova.
+
+**Testes:** seção nova no `tests/muse-cpc-estatisticas-producao.test.cjs` cobrindo cada ajuste (unificação de grafias, soma dos rankings igual ao total, totais por critério e por tipo de registro, recusa territorial sem território, valor CIPTUR sem agrupamento, ruas idênticas ao relatório, faixa etária, nacionalidade por sexo); todos os 13 testes do Muse passaram e o `vendor --check` confere. Conferência no banco real com o papel somente leitura: a regra de normalização reduz grafias duplicadas de comandante e há endereço na grande maioria dos registros (valores não registrados aqui).
+
+**Código:** PR #166, commit `fdbb927` (branch `feat/muse-analytics-v3-leitura-20261211`), ainda **não mesclado na `main`**.
+
+**Pendências atualizadas:** as do checkpoint 2026-12-12.59 continuam valendo; o PR #166 passa a ter head `fdbb927` e a produção roda a versão 7 da função. Próximo passo: o responsável atualiza o conector no Muse e testa os rankings, o critério e as seções; conferir os logs da função depois.
+
+**Controle desta atualização:** alterado somente este arquivo, na branch documental.
