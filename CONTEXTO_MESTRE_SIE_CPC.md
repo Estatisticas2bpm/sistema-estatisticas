@@ -1,6 +1,6 @@
 # CONTEXTO MESTRE — SIE-CPC / PMRR
 
-**Levantamento-base em:** 07/12/2026. **Última atualização verificada:** 10/12/2026. **Escopo:** Sistema Integrado de Estatísticas Operacionais do Comando de Policiamento da Capital (SIE-CPC). **Repositório:** [Estatisticas2bpm/sistema-estatisticas](https://github.com/Estatisticas2bpm/sistema-estatisticas).
+**Levantamento-base em:** 07/12/2026. **Última atualização verificada:** 12/12/2026 (checkpoint 2026-12-12.59, horário de Boa Vista). **Escopo:** Sistema Integrado de Estatísticas Operacionais do Comando de Policiamento da Capital (SIE-CPC). **Repositório:** [Estatisticas2bpm/sistema-estatisticas](https://github.com/Estatisticas2bpm/sistema-estatisticas).
 
 > **Fonte oficial e permanente de continuidade, decisão institucional de 07/12/2026:** o documento reside **exclusivamente** na branch `docs/contexto-mestre-sie-cpc-20261207`. **Não precisa e não deve ser integrado à `main`** nesta política. O ChatGPT está permanentemente autorizado a atualizar *somente este arquivo Markdown* nessa branch quando houver mudanças relevantes durante interações com o projeto, verificando gravação e informando o commit. Isso não constitui monitoramento nem trabalho em segundo plano.
 >
@@ -893,3 +893,157 @@ Adicionado script `tests/muse-analytics-v3-login-check.sql` ao PR #166 (commit 5
 ### Orientação de ativação temporária da integração ampliada — 12/12/2026 (horário de Boa Vista)
 
 **Checkpoint documental 2026-12-12.50.** Responsável autorizou prosseguir com ativação/teste da versão ampliada em homologação. Reconsulta confirmou função ampliada versão 1 ACTIVE e código de configuração com dois segredos exclusivos da expansão e dois compartilhados com a fixture anterior. Metadados do leitor dedicado confirmaram NOLOGIN, NOINHERIT, limite 2, zero sessões e ausência de escrita na fixture. Orientada geração local de token e senha independentes de 256 bits, JSON explícito em array com hash SHA-256 e expiração UTC de uma hora, atualização manual do segredo da expansão e senha do leitor, reaproveitamento do CA previamente validado, manutenção da função anterior desativada, provisionamento via prompt psql mascarado e LOGIN temporário de 30 minutos, ativação da expansão por último e teste pelo Muse. Nenhuma credencial recebida pelo assistente, nenhuma alteração de banco, segredos ou publicação nesta interação; conector não dispõe de gestão de segredos ou chamada HTTP autenticada. Próxima ação: responsável concluir configuração e apresentar respostas das sete ferramentas; verificar logs e revogar credenciais temporárias ao concluir. Produção bloqueada até aprovação final e conciliação; sem contratação, custo recorrente ainda não comprovado. Registro sanitizado em repositório público, branch protegida e único CI push main conferidos; gatilhos externos não integralmente verificáveis.
+
+### Conector Muse de produção preparado em branch (PR #166) — 12/12/2026 (horário de Boa Vista)
+
+**Checkpoint documental 2026-12-12.51.** Registro retroativo feito pelo Claude Code (sessão em nuvem), a partir do relato da sessão local do Claude Code no VS Code e da leitura do código. Commit `29b0eb6` na branch `feat/muse-analytics-v3-leitura-20261211`, [PR #166](https://github.com/Estatisticas2bpm/sistema-estatisticas/pull/166), aberto e não mesclado na `main`.
+
+- **IMPLEMENTADO NO CÓDIGO (branch):**
+  - Função Edge `muse-cpc-estatisticas`, servidor MCP (Streamable HTTP, JSON).
+  - Seis ferramentas de agregados: `consultar_dicionario`, `indicadores_cpc`, `estatisticas`, `serie_temporal`, `comparar_periodos` e `indicadores_especializados`.
+  - Cálculos com cópia literal dos módulos dos dashboards (`vendor.mjs`, gerado por `scripts/gerar-muse-cpc-vendor.cjs`). O teste reprova se a cópia ficar desatualizada.
+  - Autenticação por Bearer comparado ao SHA-256 do segredo `SIE_CPC_MUSE_TOKEN_SHA256`; sem o segredo, tudo é recusado.
+  - TLS verificado com a CA do segredo `SIE_CPC_MUSE_DB_CA_PEM`.
+  - Leitura em `BEGIN READ ONLY` + `SET LOCAL ROLE sie_cpc_muse_leitor`, papel sem login.
+  - Migração `supabase/migrations/20261212200000_muse_leitor_estatistico_producao.sql`, com autoverificação e bloco de reversão.
+  - Documentação em `docs/MUSE_CONECTOR_PRODUCAO.md` e script local `scripts/gerar-token-muse.ps1`.
+- **TESTADO AUTOMATICAMENTE:** segundo a sessão local, o teste `tests/muse-cpc-estatisticas-producao.test.cjs` passou. Cinco testes antigos falhavam igualmente na `main`, e um do rascunho de homologação já falhava antes; nenhum tinha relação com o conector.
+- **Bloqueio na ocasião:** a conexão Supabase daquela sessão não tinha permissão no projeto operacional. Nada foi publicado.
+
+### Conexão Supabase do projeto operacional e revisão pré-publicação — 12/12/2026 (horário de Boa Vista)
+
+**Checkpoint documental 2026-12-12.52.**
+
+- **Conexões:** o responsável conectou a organização Supabase que contém `sistema-estatisticas-2bpm` (operacional) e `sie-cpc-ia-homologacao`. Também conectou o GitHub da organização `Estatisticas2bpm`.
+- **Revisão em leitura antes de publicar:**
+  - O papel `sie_cpc_muse_leitor` ainda não existia.
+  - A unidade CPC ativa é única.
+  - As 17 tabelas da migração existem.
+  - A migração ainda não constava no histórico de produção.
+- **Testes:** o teste do conector foi executado no container da sessão e passou.
+- **Autorização:** o responsável autorizou aplicar a migração e publicar a função em produção, conforme o plano do PR #166.
+
+### Migração do leitor aplicada em produção, com duas correções — 12/12/2026 (horário de Boa Vista)
+
+**Checkpoint documental 2026-12-12.53.** **APLICADO NO BANCO DE PRODUÇÃO:** migração `muse_leitor_estatistico_producao`, versão remota `20261213021717` (UTC).
+
+- **Primeira tentativa recusada e revertida por completo:** no Supabase, o papel `postgres` não é superusuário e não aceita o atributo `NOSUPERUSER` no `ALTER ROLE`. Um teste revertido confirmou que só esse atributo falhava. Correção: remover `NOSUPERUSER`; o papel já nasce sem superusuário, e a autoverificação confere `rolsuper = false`.
+- **Segunda tentativa recusada e revertida pela autoverificação:** `obter_dados_dashboard_territorial` também lê `public.escolas`, catálogo de escolas já legível por qualquer usuário autenticado. Correção: incluir `escolas` nas concessões de SELECT. O levantamento das dependências das RPCs em produção não encontrou outras tabelas faltantes.
+- **Terceira tentativa aprovada**, com autoverificação completa.
+- **Conferência pós-aplicação, como `sie_cpc_muse_leitor` em transação somente leitura:**
+  - verificação de papel e modo somente leitura aprovada;
+  - o papel vê exatamente o universo do CPC;
+  - as RPCs dos dashboards funcionam com o papel restrito;
+  - o papel tem apenas SELECT/USAGE/EXECUTE, nenhum privilégio de escrita, e não consegue inserir.
+- **Commit:** `732337e` no PR #166, que altera apenas o arquivo da migração.
+
+### Função Edge publicada em produção e homologada pelo responsável no Muse — 12/12/2026 (horário de Boa Vista)
+
+**Checkpoint documental 2026-12-12.54.** **PUBLICADO:** função `muse-cpc-estatisticas` ACTIVE no projeto operacional, com `verify_jwt=false` (a função tem autenticação própria).
+
+- **Como foi publicada:** com a CLI oficial do Supabase (`functions deploy --use-api`), a partir dos arquivos da branch, sem cópia manual.
+- **Credencial usada:** um token pessoal do Supabase, salvo pelo responsável num formulário seguro no ambiente de nuvem do Claude Code. O valor não passou pelo chat nem foi visto pelo assistente.
+- **Configuração feita pelo responsável, sem valores no chat:**
+  - segredo `SIE_CPC_MUSE_DB_CA_PEM` com a CA do Supabase;
+  - token gerado localmente no PowerShell;
+  - hash do token no segredo `SIE_CPC_MUSE_TOKEN_SHA256`;
+  - conector criado no cliente Muse.
+- **Teste real:** uma consulta pelo Muse devolveu o mesmo total do dashboard para o período testado.
+- **Logs da função:** somente respostas 200/202, sem recusas de autenticação, sem erro 5xx e sem falha de leitura. As ferramentas usadas (indicadores do CPC, estatísticas e dicionário) deram "ok".
+- **Status:** HOMOLOGADO pelo responsável para consulta estatística. Ainda não há homologação institucional formal.
+
+### Decisão: acesso a BOs individuais e ao cadastro completo — 12/12/2026 (horário de Boa Vista)
+
+**Checkpoint documental 2026-12-12.55.** **Decisão do responsável, que supera a restrição "somente agregados" do conector:** autorizado o acesso do Muse aos BOs individuais.
+
+- **Primeira etapa:** número do BO, data, hora, natureza, bairro, unidade, endereço, comandante, VTR e coordenadas.
+- **Depois:** "100% das informações cadastradas", inclusive histórico e textos livres.
+- **Riscos apresentados antes da decisão:** os dados saem do banco para um serviço externo, e o sistema não guarda nomes de vítimas e suspeitos em campos estruturados (o bloco de pessoas guarda só idade, sexo e nacionalidade; nomes aparecem apenas no texto livre).
+- **Limites mantidos:**
+  - continua somente leitura;
+  - papel restrito ao universo do CPC;
+  - sem SQL livre;
+  - no máximo 100 BOs por página na listagem e 20 com cadastro completo;
+  - ficam de fora apenas os campos técnicos de sincronização (`sync_*`).
+- **Pendente:** avaliação institucional e de proteção de dados (LGPD) sobre o envio desses dados a um serviço externo.
+
+### Listagem de BOs, cadastro completo e identidade visual dos relatórios — 12/12/2026 (horário de Boa Vista)
+
+**Checkpoint documental 2026-12-12.56.** **IMPLEMENTADO, TESTADO e PUBLICADO** (commits `b242322` e `3b77a1f` no PR #166; função republicada):
+
+- **`listar_ocorrencias`:**
+  - BOs individuais com os mesmos filtros de `estatisticas`;
+  - busca por número do BO e por trecho do endereço;
+  - paginação, ordenada do mais recente para o mais antigo;
+  - `completo=true` traz o registro completo, no máximo 20 por página.
+- **`detalhar_ocorrencia`:**
+  - todas as colunas de `ocorrencias`, exceto `sync_*`, mais siglas da unidade e da subunidade;
+  - registros vinculados: TCO, ocorrência ambiental, autos, embargos e fauna da CIPA.
+- **`identidade_visual(unidade)`:**
+  - brasão da PMRR e logo da unidade, como imagens MCP anexadas e URLs públicas do GitHub Pages;
+  - cabeçalho da capa (estado, PMRR, CPC, unidade superior quando houver, unidade e lema), título, cabeçalho e rodapé das páginas, e seções do modelo.
+  - Modelos: territorial (1º/2º BPM, BOPE e subunidades), igual ao relatório do 2º BPM; CPC; CIPA (9 seções); Cavalaria; CIPG; CIPTUR; GIRO.
+  - Subunidade sem logo própria usa a da unidade superior.
+- **Logos:** 14 logos embutidas em `supabase/functions/muse-cpc-estatisticas/logos.mjs`, geradas por `scripts/gerar-muse-logos.cjs` (Playwright, máximo de 320 px). O teste confere o SHA-256 de cada arquivo de origem. As 14 foram conferidas visualmente.
+- **Testes:**
+  - `tests/muse-cpc-estatisticas-producao.test.cjs` aprovado: conciliação com o painel original do CPC, paginação, limites 100/20, busca, vínculos, troca de logo e cabeçalho por unidade, injeção recusada;
+  - os 12 testes `tests/muse-analytics-v3-*.test.cjs` foram aprovados.
+- **Conferência em produção (somente leitura):** o papel enxerga todos os campos liberados, e as consultas de cadastro completo e vínculos funcionam com o papel restrito.
+- **Teste do responsável no Muse:** um relatório foi gerado com logo e modelo. Os logs mostram `identidade_visual`, `listar_ocorrencias`, `estatisticas` e `indicadores_especializados` com "ok". Houve uma única "entrada inválida", que o próprio cliente corrigiu na chamada seguinte.
+
+### Valor das multas de trânsito da CIPTUR exposto — 12/12/2026 (horário de Boa Vista)
+
+**Checkpoint documental 2026-12-12.57.** **IMPLEMENTADO, TESTADO e PUBLICADO** (commit `0de4ea4` no PR #166; função republicada, versão remota atual 6).
+
+- **Diagnóstico:** o valor está em `ciptur_autos_infracao.valor_snapshot`, gravado em cada auto no momento da autuação. Também existem `ciptur_catalogo_infracoes.valor`, gravidade, pontos, descrição, base legal e dados do agente. A função lia só a quantidade.
+- **O que mudou:**
+  - a consulta CIPTUR passa a ler valor, gravidade, pontos, descrição, base legal, teste de etilômetro e agente;
+  - `indicadores_especializados(CIPTUR)` traz valor total das multas, autos com e sem valor, total de pontos e testes de etilômetro;
+  - novos agrupamentos com quantidade e soma em reais: gravidade, infração, agente, unidade e dia, além dos que já existiam;
+  - o agrupamento por unidade considera todos os autos do período, e não só os da árvore da CIPTUR.
+- **Conferência em produção:** com o papel restrito, todos os autos do mês têm valor preenchido e, até esta data, todos foram lançados pela CIPTUR.
+- **Testes:** o teste do conector foi aprovado com casos de soma total e por grupo.
+
+### Regra permanente de continuidade entre IAs (Claude, ChatGPT e Codex) — 12/12/2026 (horário de Boa Vista)
+
+**Checkpoint documental 2026-12-12.58.** **Decisão do responsável, que amplia o item 17 sem revogá-lo.** O Contexto Mestre é a fonte oficial de continuidade do SIE-CPC, compartilhada entre **Claude, ChatGPT e Codex**. Qualquer IA que trabalhe no SIE-CPC deve:
+
+1. Consultar a versão mais recente deste arquivo, na branch `docs/contexto-mestre-sie-cpc-20261207`, **antes** de iniciar qualquer atividade de desenvolvimento.
+2. Atualizá-lo **após cada** alteração relevante, correção, implementação, teste, publicação ou decisão técnica, sem esperar pedido do responsável. A atualização faz parte obrigatória de cada entrega.
+3. Reler a versão mais recente da branch **imediatamente antes de gravar**, para não sobrescrever registros de outras ferramentas.
+4. Fazer o commit documental diretamente no GitHub, somente neste arquivo e nesta branch, conferir a gravação e informar o hash do commit.
+5. Acrescentar registros em ordem cronológica, com data, horário de Boa Vista e número de checkpoint, sem excluir nem reescrever o histórico. Distinguir IMPLEMENTADO, TESTADO, PUBLICADO, HOMOLOGADO e PENDENTE.
+6. **Autorização permanente** para atualizações exclusivamente documentais deste arquivo, desde que não acionem publicação nem alteração funcional. **Não integrar esta branch à `main`.**
+7. Não registrar senhas, tokens, credenciais, dados pessoais ou informações operacionais policiais sensíveis (números ou relatos de BO, dados de pessoas, coordenadas, resultados operacionais). O repositório é **público**.
+8. Trabalhar exclusivamente com recursos do SIE-CPC: GitHub `Estatisticas2bpm/sistema-estatisticas` e Supabase `sistema-estatisticas-2bpm` / `sie-cpc-ia-homologacao`. **É proibido acessar ou alterar recursos do projeto MACUXI na Mata.**
+9. Registrar o suficiente para que outra IA identifique, sem depender do histórico de uma conversa, onde o trabalho parou, o que foi feito, as decisões tomadas e a próxima etapa.
+
+### Situação atual, pendências e próximas ações — 12/12/2026 (horário de Boa Vista)
+
+**Checkpoint documental 2026-12-12.59.**
+
+**Produção**
+- Migração `muse_leitor_estatistico_producao` aplicada.
+- Função `muse-cpc-estatisticas` ACTIVE, versão 6, com nove ferramentas: `consultar_dicionario`, `indicadores_cpc`, `estatisticas`, `serie_temporal`, `comparar_periodos`, `listar_ocorrencias`, `detalhar_ocorrencia`, `identidade_visual` e `indicadores_especializados`.
+- Segredos `SIE_CPC_MUSE_DB_CA_PEM` e `SIE_CPC_MUSE_TOKEN_SHA256` cadastrados pelo responsável.
+- Muse em uso pelo responsável.
+
+**Código**
+- PR #166 aberto, com head `0de4ea4`, **não mesclado na `main`**. A produção roda código que ainda não está na `main`.
+
+**Homologação**
+- Teste funcional pelo responsável aprovado: estatísticas, relatório com logo, listagem, detalhe e valores da CIPTUR.
+- Sem homologação institucional formal nem avaliação de proteção de dados do acesso a dados individuais.
+
+**Pendências e riscos**
+1. Revisar e mesclar o PR #166, ou registrar uma decisão diferente. Depois do merge, conferir a CI.
+2. O token pessoal do Supabase continua salvo no ambiente de nuvem do Claude Code e dá acesso administrativo à conta. Recomenda-se revogá-lo quando não houver novas publicações, ou mantê-lo sob decisão expressa do responsável.
+3. Avaliação institucional/LGPD da exposição de BOs individuais, histórico e textos livres a um serviço externo.
+4. Desligamento imediato do Muse: apagar o segredo `SIE_CPC_MUSE_TOKEN_SHA256`. Reversão completa: bloco comentado no fim da migração e exclusão da função.
+5. Após mudanças nos módulos dos dashboards ou nas logos, regerar `vendor.mjs` e `logos.mjs` e republicar a função; o teste avisa quando estiverem desatualizados.
+6. Testes antigos que já falhavam na `main` (relato da sessão local) continuam sem tratamento.
+7. Itens do checkpoint .50 (expansão em homologação com credenciais temporárias) não foram retomados nesta sessão. Verificar se há credencial temporária de homologação a revogar.
+
+**Próxima ação sugerida:** decidir o merge do PR #166 e o destino do token pessoal do Supabase.
+
+**Controle desta atualização:** foi alterado somente este arquivo, na branch documental. Nenhum merge na `main`, publicação ou alteração funcional foi provocada por esta documentação.
