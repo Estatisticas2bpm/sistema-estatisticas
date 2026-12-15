@@ -172,6 +172,14 @@
       const secaoBase='      <section>\n        <h2>2. Classificação e providências</h2>';
       if(!html.includes(secaoBase))throw new Error('Seção de classificação não localizada no cadastro.');
       html=html.replace(secaoBase,cavalariaBloco+secaoBase);
+      const escolaBase='<label for="escolaNome">Escola onde ocorreu o fato (quando aplicável)</label>';
+      if(!html.includes(escolaBase))throw new Error('Campo de escola não localizado no cadastro.');
+      html=html.replace(escolaBase,
+        '<label>Local institucional do fato (quando aplicável)</label>'+
+        '<label class="resultado-opcao" style="white-space:normal;margin:6px 0;align-items:flex-start"><input id="cavLocalQuartel" type="checkbox" aria-describedby="cavLocalQuartelNota"> Quartel — 1º Esquadrão Independente de Polícia Montada Inácio Lopes de Magalhães (1º EIPMON) – Cavalaria</label>'+
+        '<small id="cavLocalQuartelNota" class="nota" role="status">Marque quando o fato ou a visita ocorreu no quartel. O local será registrado como instituição visitada, não como escola.</small>'+
+        '<label for="escolaNome">Escola onde ocorreu o fato (quando aplicável)</label>');
+      // A escolha é apenas do local; natureza, categoria e endereço continuam sujeitos à conferência.
       html=html.replace('<label for="comandante">Comandante da viatura *</label>',
         '<label for="comandante">Comandante responsável pelo serviço *</label>');
       html=html.replace('<label for="data">Data *</label>','<label for="data">Data da atividade / do fato *</label>');
@@ -212,7 +220,7 @@
         '          crimes_itens: window.obterCrimesSelecionados ? window.obterCrimesSelecionados() : (document.getElementById("crime").value ? [{nome:document.getElementById("crime").value}] : []),',
         '          crimes_itens: window.CavalariaCadastro?.ehAtividade()?[]:(window.obterCrimesSelecionados ? window.obterCrimesSelecionados() : (document.getElementById("crime").value ? [{nome:document.getElementById("crime").value}] : [])),'
       );
-      html=html.replace('</head>','<script src="cavalaria-cadastro.js?v=20261117-1"><\/script></head>');
+      html=html.replace('</head>','<script src="cavalaria-cadastro.js?v=20261215-quartel1"><\/script></head>');
     }
 
     // Os atalhos rápidos de local de entrega agora são carregados do Supabase por unidade.

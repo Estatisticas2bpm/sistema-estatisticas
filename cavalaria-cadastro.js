@@ -17,6 +17,7 @@ const TIPOS=Object.freeze({
  OUTRA_ATIVIDADE:"Outra atividade documentada"
 });
 const MARCADOR="ATIVIDADE OPERACIONAL CAVALARIA";
+const QUARTEL="1º Esquadrão Independente de Polícia Montada Inácio Lopes de Magalhães (1º EIPMON) – Cavalaria";
 const $=id=>document.getElementById(id);
 const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/\s+/g," ").trim();
 const isDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -63,6 +64,34 @@ function iniciar(){
  if(global.SIE_CADASTRO_SIGLA!=="CAVALARIA"||!$("cavClasse"))return;
  const classe=$("cavClasse"),categoria=$("cavTipoAtividade"),pelotao=$("cavPelotao"),instituicao=$("cavInstituicao"),dataPpe=$("cavDataPpe"),status=$("cavPdfStatus");
  const tipo=$("ocorrencia"),subtipo=$("crime");
+ const quartel=$("cavLocalQuartel"),escola=$("escolaNome"),botaoEscola=$("adicionarEscolaAdmin"),notaQuartel=$("cavLocalQuartelNota");
+ const notaPadrao="Marque quando o fato ou a visita ocorreu no quartel. O local será registrado como instituição visitada, não como escola.";
+ const ehQuartel=()=>Boolean(quartel?.checked);
+ const nomeQuartel=v=>norm(v)===norm(QUARTEL);
+ let instituicaoAntesQuartel="";
+ function ajustarQuartel(){
+   if(!quartel)return;
+   const ativo=ehQuartel();
+   escola.readOnly=ativo;
+   instituicao.readOnly=ativo;
+   if(botaoEscola)botaoEscola.disabled=ativo;
+   if(notaQuartel)notaQuartel.textContent=ativo?"Quartel selecionado: a instituição visitada será o 1º EIPMON, sem vínculo com escola. Confira o endereço e a categoria da atividade.":notaPadrao;
+ }
+ if(quartel)quartel.addEventListener("change",()=>{
+   if(ehQuartel()){
+     if(escola.value.trim()&&!global.confirm("Ao selecionar o quartel, o vínculo com a escola será removido deste registro. Confirma que o fato ocorreu no quartel?")){
+       quartel.checked=false;ajustarQuartel();return;
+     }
+     instituicaoAntesQuartel=nomeQuartel(instituicao.value)?"":instituicao.value;
+     escola.value="";
+     escola.dispatchEvent(new Event("input"));
+     instituicao.value=QUARTEL;
+   }else{
+     instituicao.value=instituicaoAntesQuartel;
+     instituicaoAntesQuartel="";
+   }
+   ajustarQuartel();
+ });
  let atividadeAnterior="",sugestaoAnterior=null;
  const tipoBloco=tipo?.closest(".campo"),subtipoBloco=subtipo?.closest(".campo");
  function ehAtividade(){return classe.value==="ATIVIDADE";}
@@ -90,7 +119,10 @@ function iniciar(){
    categoria.value="";
    pelotao.value=d.pelotao||"";
    dataPpe.value=d.dataElaboracao||"";
+   if(quartel)quartel.checked=false;
+   instituicaoAntesQuartel="";
    instituicao.value=d.instituicao||"";
+   ajustarQuartel();
    classe.value="";
    atividadeAnterior=tipo.value||"";
    ajustar();
@@ -105,12 +137,20 @@ function iniciar(){
    pelotao.value=x?.cavalaria_pelotao||"";
    dataPpe.value=x?.cavalaria_data_elaboracao_ppe||"";
    instituicao.value=x?.cavalaria_instituicao||"";
+   instituicaoAntesQuartel="";
+   if(quartel){
+     const conflito=nomeQuartel(instituicao.value)&&Boolean(escola.value.trim()||x?.escola_id);
+     quartel.checked=nomeQuartel(instituicao.value)&&!conflito;
+     ajustarQuartel();
+     if(conflito&&notaQuartel)notaQuartel.textContent="Registro anterior com quartel e escola. Confira o local correto antes de salvar.";
+   }
    if(!x?.cavalaria_classe_registro)status.textContent="Registro histórico sem classificação específica da Cavalaria. Confirme o tipo documental antes de editar.";
    atividadeAnterior=x?.ocorrencia===MARCADOR?"":String(x?.ocorrencia||"");
    ajustar();
  }
  function validar(){
    const ativo=classe.value;
+   if((ehQuartel()||nomeQuartel(instituicao.value))&&escola?.value.trim())return {ok:false,campo:"cavLocalQuartel",mensagem:"Confirme o quartel e remova a escola, ou informe a instituição correta. O mesmo fato não pode ter os dois locais."};
    if(!["ATIVIDADE","OCORRENCIA"].includes(ativo))return {ok:false,campo:"cavClasse",mensagem:"Escolha Atividade operacional/informativa ou Ocorrência policial."};
    if(!["1_PELOTAO","2_PELOTAO"].includes(pelotao.value))return {ok:false,campo:"cavPelotao",mensagem:"Selecione o 1º ou o 2º Pelotão da Cavalaria."};
    if(ativo==="ATIVIDADE"&&!TIPOS[categoria.value])return {ok:false,campo:"cavTipoAtividade",mensagem:"Selecione uma categoria padronizada da atividade."};
@@ -126,9 +166,10 @@ function iniciar(){
      cavalaria_esquadrao:"1_ESQUADRAO",
      cavalaria_pelotao:pelotao.value||null,
      cavalaria_data_elaboracao_ppe:dataPpe.value||null,
-     cavalaria_instituicao:instituicao.value.trim()||null
+     cavalaria_instituicao:ehQuartel()?QUARTEL:(instituicao.value.trim()||null)
    };
  }
+ ajustarQuartel();
  ajustar();
  global.CavalariaCadastro=Object.freeze({ehAtividade,validar,camposRegistro,carregarEdicao,aplicarPdf,analisarPdf});
 }
